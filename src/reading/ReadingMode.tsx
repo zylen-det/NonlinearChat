@@ -1,3 +1,4 @@
+import { useCanvasLanguage } from '../i18n'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNodes, useCanvas } from '../canvas/context'
 import type { Viewport } from '../canvas/store'
@@ -9,6 +10,7 @@ import { traceCanvas } from '../services/CanvasTrace'
 export function ReadingOverlay() { return useReadingMode().overlay }
 
 export function ReadingModeProvider({ children }: { children: ReactNode }) {
+  const { t } = useCanvasLanguage()
   const flow = useCanvas()
   const nodes = useNodes()
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -163,10 +165,10 @@ export function ReadingModeProvider({ children }: { children: ReactNode }) {
   const previewScale = Math.min(mapSize.mapWidth / mapSize.width, mapSize.track / mapSize.height)
   const drag = useRef<{ y: number; position: number } | null>(null)
   const overlay = <>
-    {activeId && <aside className="reading-minimap" aria-label="閱讀導覽">
-      <div className="reading-map-title">{text.match(/^【(.+?)】/)?.[1] ?? '閱讀進度'}</div>
+    {activeId && <aside className="reading-minimap" aria-label={t("閱讀導覽")}>
+      <div className="reading-map-title">{text.match(/^【(.+?)】/)?.[1] ?? t("閱讀進度")}</div>
       <div ref={mapRef} className="reading-map-track" style={{ height: mapSize.height * mapSize.mapWidth / mapSize.width }} role="slider" tabIndex={0}
-        aria-label="閱讀進度" aria-orientation="vertical" aria-valuemin={0} aria-valuemax={100}
+        aria-label={t("閱讀進度")} aria-orientation="vertical" aria-valuemin={0} aria-valuemax={100}
         aria-valuenow={Math.round(progress * 100)}
         onKeyDown={e => {
           const delta = e.key === 'ArrowDown' ? 50 : e.key === 'ArrowUp' ? -50 : e.key === 'PageDown' ? 500 : e.key === 'PageUp' ? -500 : 0

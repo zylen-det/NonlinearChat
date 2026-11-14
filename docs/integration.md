@@ -34,3 +34,17 @@ service connecting them is implemented outside this repository.
 - Consumers depend on this package; this package never depends on private code.
 - Reuse these components through UI props, callbacks and children instead of copying a second canvas UI. Callback types do not contain endpoints, credentials, account scopes or host protocols.
 - Run `npm run check:public`, local tests and the build when changing this boundary. The inventory check complements source review; absence of private IDs alone does not make an adapter suitable for this repo.
+
+## Interface language
+
+`App` supports English, Traditional Chinese and Simplified Chinese. Its settings
+page defaults to following browser languages and persists the local choice in
+`infinity-canvas-language`, with live cross-tab updates. Document text and model
+output are preserved.
+
+Consumers can pass `language={{ preference, onPreferenceChange }}` to control the
+interface using their own settings. `preference` is `auto`, `en`, `zh-Hant` or
+`zh-Hans`. The public UI only invokes the callback; the consumer owns persistence
+and synchronization. It does not overwrite the standalone language preference.
+Child controls can import `useCanvasLanguage` from `src/i18n/index.tsx` to use the
+same translations. No transport or integration bootstrap is part of this API.

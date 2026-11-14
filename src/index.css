@@ -250,7 +250,10 @@ button:focus-visible, .explainer-card:focus-visible { outline:2px solid var(--te
 .canvas-menu summary svg { width:20px; height:20px; }
 .canvas-menu summary:focus-visible { outline:2px solid var(--text); outline-offset:3px; }
 .canvas-menu-panel { position:absolute; top:50px; left:0; display:flex; flex-direction:column; gap:4px; width:min(260px,calc(100vw - 40px)); padding:8px; border:1px solid var(--card-border); border-radius:var(--radius-2xl); background:var(--float); box-shadow:var(--shadow-md); }
-.menu-item-content { display:flex; align-items:center; justify-content:flex-start; gap:12px; width:100%; text-align:left; }
+.canvas-menu-panel > button { height:auto; min-height:32px; }
+.canvas-menu-panel > button > span { width:100%; min-width:0; }
+.menu-item-content { display:flex; align-items:center; justify-content:flex-start; gap:12px; width:100%; min-width:0; text-align:left; }
+.menu-item-content > span { min-width:0; white-space:normal; overflow-wrap:anywhere; }
 .menu-item-content svg { flex-shrink:0; }
 .menu-divider { margin:4px; border-top:1px solid var(--card-border); }
 .focus-view { position:absolute; z-index:10000; inset:0; background:var(--card); overflow:auto; overscroll-behavior:contain; }
@@ -337,3 +340,8 @@ button:focus-visible, .explainer-card:focus-visible { outline:2px solid var(--te
   #mobile-card-actions .card-actions button { min-width:60px; min-height:44px; font-size:14px; }
   .explainer-card:is(:hover,:focus-within) .card-surface path { d:var(--card-outline-rest); }
 }
+
+.language-settings { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:24px; margin-bottom:24px; border:1px solid var(--card-border); border-radius:18px; background:var(--float); }
+.language-settings label { font-size:18px; font-weight:600; }
+.language-settings select { min-width:0; max-width:65%; padding:8px 12px; border:1px solid var(--card-border); border-radius:8px; color:var(--text); background:var(--card); font:inherit; }
+@media(max-width:700px) { .language-settings { padding:20px; } }

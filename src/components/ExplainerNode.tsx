@@ -1,3 +1,4 @@
+import { useCanvasLanguage } from '../i18n'
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { ArrowLeft, DotsVerticalMoreMenu, ExitLogout } from '@openai/apps-sdk-ui/components/Icon';
 import { createPortal } from "react-dom";
@@ -100,6 +101,7 @@ function ExplainerNode({
   width?: number;
   height?: number;
 }) {
+  const { t } = useCanvasLanguage()
   const canvas = useCanvas();
   const behavior = useCanvasBehavior();
   const manualResults = behavior.resultUpdates === 'manual';
@@ -513,11 +515,11 @@ function ExplainerNode({
        }}
      >
       <CardSurface />
-      <CardActions id={id}><div role="group" aria-label="Card actions" className={`card-actions nodrag nopan${reading.activeId ? " reading-card-actions" : ""}`} onPointerDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
-        <button disabled={isLoading} title={editing ? "Save (Ctrl/⌘ Enter)" : "Edit card (E)"} aria-label={editing ? "Save card" : "Edit card"} aria-keyshortcuts={editing ? "Control+Enter Meta+Enter" : "E"} onClick={() => { if (editing) void handleSaveEdit(); else { setEditText(data.text); setEditing(true); } }}>{editing ? <><span aria-hidden="true">✓</span><span>Save</span></> : <><kbd>E</kbd><span>dit</span></>}</button>
-        {editing && <button aria-label="Cancel editing" title="Cancel (Escape)" onClick={handleCancelEdit}>×</button>}
-        <button title="Read card (R)" aria-label="Read card" aria-keyshortcuts="R" onClick={() => setFocused(true)}><kbd>R</kbd><span>ead</span></button>
-        <button title="在畫布中縮放 (Z)" aria-label="Zoom card" aria-keyshortcuts="Z" onClick={() => reading.enter(id)}><kbd>Z</kbd><span>oom</span></button>
+      <CardActions id={id}><div role="group" aria-label={t("Card actions")} className={`card-actions nodrag nopan${reading.activeId ? " reading-card-actions" : ""}`} onPointerDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
+        <button disabled={isLoading} title={editing ? t("Save (Ctrl/⌘ Enter)") : t("Edit card (E)")} aria-label={editing ? t("Save card") : t("Edit card")} aria-keyshortcuts={editing ? "Control+Enter Meta+Enter" : "E"} onClick={() => { if (editing) void handleSaveEdit(); else { setEditText(data.text); setEditing(true); } }}>{editing ? <><span aria-hidden="true">✓</span><span>{t("Save")}</span></> : <><kbd aria-hidden="true">E</kbd><span>{t("Edit")}</span></>}</button>
+        {editing && <button aria-label={t("Cancel editing")} title={t("Cancel (Escape)")} onClick={handleCancelEdit}>×</button>}
+        <button title={t("Read card (R)")} aria-label={t("Read card")} aria-keyshortcuts="R" onClick={() => setFocused(true)}><kbd aria-hidden="true">R</kbd><span>{t("Read")}</span></button>
+        <button title={t("在畫布中縮放 (Z)")} aria-label={t("Zoom card")} aria-keyshortcuts="Z" onClick={() => reading.enter(id)}><kbd aria-hidden="true">Z</kbd><span>{t("Zoom")}</span></button>
       </div></CardActions>
       {focused && <FocusCard initialId={id} onClose={() => setFocused(false)} />}
       <NodeResizer minWidth={200} minHeight={100} isVisible={selected && !reading.activeId} />
@@ -574,7 +576,7 @@ function ExplainerNode({
                     whiteSpace: "nowrap",
                   }}
                 >
-                  重試
+                  {t("重試")}
                 </button>
               </div>
             )}
@@ -583,7 +585,7 @@ function ExplainerNode({
             {isLoading && (
               <div className="card-loading-status" role="status">
                 <span className="loading-spinner" aria-hidden="true" />
-                <span>Preparing explanation…</span>
+                <span>{t("Preparing explanation…")}</span>
               </div>
             )}
             {isLoading && !body.trim() && (
@@ -591,7 +593,7 @@ function ExplainerNode({
                 <span /><span /><span />
               </div>
             )}
-            {!data.text.trim() && !isLoading && <button className="empty-card-hint nodrag nopan" onPointerDown={e => e.stopPropagation()} onClick={() => { setEditText(''); setEditing(true); }}>Tap to edit</button>}
+            {!data.text.trim() && !isLoading && <button className="empty-card-hint nodrag nopan" onPointerDown={e => e.stopPropagation()} onClick={() => { setEditText(''); setEditing(true); }}>{t("Tap to edit")}</button>}
             {body.trim() && <div className="card-explanation nodrag nopan" onPointerDown={e => e.stopPropagation()}><MarkdownContent text={body} /></div>}
             {isLoading && behavior.onCancel && (
               <div className="card-loading-footer nodrag nopan" onPointerDown={e => e.stopPropagation()}>
@@ -599,7 +601,7 @@ function ExplainerNode({
                   void behavior.onCancel!(id).catch(error => {
                     canvas.updateNodeData(id, { status: 'error', errorMessage: error.message });
                   });
-                }}>Stop waiting</button>
+                }}>{t("Stop waiting")}</button>
               </div>
             )}
           </>
@@ -611,6 +613,7 @@ function ExplainerNode({
 }
 
 function FocusCard({ initialId, onClose }: { initialId: string; onClose: () => void }) {
+  const { t } = useCanvasLanguage()
   const flow = useCanvas();
   const nodes = useNodes();
   const edges = useEdges();
@@ -677,25 +680,25 @@ function FocusCard({ initialId, onClose }: { initialId: string; onClose: () => v
   return createPortal(<section ref={dialogRef} className="focus-view" role="dialog" aria-modal="true" aria-label={title}>
     <div className="focus-navigation" ref={navigationRef}>
       <Button ref={triggerRef} className="canvas-icon" color="secondary" variant="outline" size="2xl" uniform
-        aria-label="Node navigation" title="Node navigation" aria-expanded={navigationOpen} aria-controls="focus-node-navigation"
+        aria-label={t("Node navigation")} title={t("Node navigation")} aria-expanded={navigationOpen} aria-controls="focus-node-navigation"
         onClick={() => setNavigationOpen(!navigationOpen)}><DotsVerticalMoreMenu /></Button>
-      {navigationOpen && <aside id="focus-node-navigation" className="wordlist" aria-label="Node navigation">
-        <div className="wordlist-title">Parent</div>
-        {ancestors.length ? <nav aria-label="Parent cards">{[...ancestors].reverse().map(parent => <button className="wordlist-link parent-link" key={parent.id} onClick={() => jump(parent.id)}><ArrowLeft aria-hidden="true" /><span>{parent.title}</span></button>)}</nav> : <span className="navigation-empty">Starting card</span>}
-        <div className="wordlist-section"><div className="wordlist-title">Child nodes <span>{leaves.length}</span></div>
-          {leaves.length ? <nav aria-label="Leaf cards">{leaves.map((leaf, index) => {
+      {navigationOpen && <aside id="focus-node-navigation" className="wordlist" aria-label={t("Node navigation")}>
+        <div className="wordlist-title">{t("Parent")}</div>
+        {ancestors.length ? <nav aria-label={t("Parent cards")}>{[...ancestors].reverse().map(parent => <button className="wordlist-link parent-link" key={parent.id} onClick={() => jump(parent.id)}><ArrowLeft aria-hidden="true" /><span>{parent.title}</span></button>)}</nav> : <span className="navigation-empty">{t("Starting card")}</span>}
+        <div className="wordlist-section"><div className="wordlist-title">{t("Child nodes")} <span>{leaves.length}</span></div>
+          {leaves.length ? <nav aria-label={t("Leaf cards")}>{leaves.map((leaf, index) => {
             const leafText = String(leaf.data.text ?? '');
             const leafTitle = leafText.match(/^【(.+?)】/)?.[1] ?? leafText.split('\n')[0];
             return <button className="wordlist-link child-link" key={leaf.id} onClick={() => jump(leaf.id)} aria-busy={leaf.data.status === 'loading'}>
               <span className="child-number" aria-hidden="true" data-index={index + 1} /><span>{leafTitle}
-              {leaf.data.status === 'loading' && <span className="wordlist-status" role="status"><span className="loading-spinner" aria-hidden="true" />Loading…</span>}
-              {leaf.data.status === 'error' && <span className="wordlist-status">Failed</span>}</span>
+              {leaf.data.status === 'loading' && <span className="wordlist-status" role="status"><span className="loading-spinner" aria-hidden="true" />{t("Loading…")}</span>}
+              {leaf.data.status === 'error' && <span className="wordlist-status">{t("Failed")}</span>}</span>
             </button>;
-          })}</nav> : <span className="navigation-empty">No child cards</span>}
+          })}</nav> : <span className="navigation-empty">{t("No child cards")}</span>}
         </div>
       </aside>}
     </div>
-    <Button className="focus-close canvas-icon" color="secondary" variant="outline" size="2xl" uniform onClick={onClose} aria-label="Back to canvas" title="Exit read mode (Esc)"><ExitLogout /></Button>
+    <Button className="focus-close canvas-icon" color="secondary" variant="outline" size="2xl" uniform onClick={onClose} aria-label={t("Back to canvas")} title={t("Exit read mode (Esc)")}><ExitLogout /></Button>
     <main className="focus-paper"><h1>{title}</h1><div className="focus-body" data-node-root={activeId}><MarkdownContent text={body} /></div></main>
   </section>, document.querySelector('.app')!);
 }

@@ -1,5 +1,6 @@
+import { useCanvasLanguage } from '../i18n'
 import { useEffect, useRef } from 'react'
-import { EditorState, Prec } from '@codemirror/state'
+import { Compartment, EditorState, Prec } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { hybridMarkdown, setTheme } from 'codemirror-markdown-hybrid'
 import { marked } from 'marked'
@@ -10,6 +11,9 @@ marked.use({ hooks: { postprocess: html => DOMPurify.sanitize(html, { ADD_TAGS: 
 
 type Props = { initialText: string; onChange: (text: string) => void; onSave: () => void; onCancel: () => void }
 export function HybridMarkdownEditor({ initialText, onChange, onSave, onCancel }: Props) {
+  const { t } = useCanvasLanguage()
+  const viewRef = useRef<EditorView | null>(null)
+  const labelConfig = useRef(new Compartment())
   const container = useRef<HTMLDivElement>(null)
   const callbacks = useRef({ onChange, onSave, onCancel })
   useEffect(() => { callbacks.current = { onChange, onSave, onCancel } }, [onChange, onSave, onCancel])
@@ -20,7 +24,7 @@ export function HybridMarkdownEditor({ initialText, onChange, onSave, onCancel }
       doc: initialText,
       extensions: [
         hybridMarkdown({ theme: theme(), enableCollapse: false }),
-        EditorView.contentAttributes.of({ 'aria-label': 'Card Markdown editor' }),
+        labelConfig.current.of(EditorView.contentAttributes.of({ 'aria-label': t('Card Markdown editor') })),
         Prec.highest(keymap.of([
           { key: 'Escape', run: () => { callbacks.current.onCancel(); return true } },
           { key: 'Mod-Enter', run: () => { callbacks.current.onSave(); return true } },
@@ -28,12 +32,18 @@ export function HybridMarkdownEditor({ initialText, onChange, onSave, onCancel }
         EditorView.updateListener.of(update => { if (update.docChanged) callbacks.current.onChange(update.state.doc.toString()) }),
       ],
     }) })
+    viewRef.current = view
     const observer = new MutationObserver(() => setTheme(view, theme()))
     observer.observe(app, { attributes: true, attributeFilter: ['class'] })
     view.focus()
-    return () => { observer.disconnect(); view.destroy() }
+    return () => { observer.disconnect(); view.destroy(); viewRef.current = null }
     // A mounted editor owns its draft; props update callbacks without resetting selection/history.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  useEffect(() => {
+    viewRef.current?.dispatch({ effects: labelConfig.current.reconfigure(
+      EditorView.contentAttributes.of({ 'aria-label': t('Card Markdown editor') }),
+    ) })
+  }, [t])
   return <div className="hybrid-editor nodrag nopan nowheel" ref={container} onKeyDown={e => e.stopPropagation()} />
 }

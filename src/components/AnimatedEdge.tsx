@@ -1,3 +1,4 @@
+import { useCanvasLanguage } from '../i18n'
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useInternalNode, useCanvas, useStore } from '../canvas/context'
 import { ViewportPortal } from '../canvas/Canvas'
@@ -24,6 +25,7 @@ function boundary(box: Box, toward: Point): Point {
 }
 
 function SelectionMark({ rect, geometry, target, text }: { rect: Box; geometry: Geometry; target: string; text: string }) {
+  const { t } = useCanvasLanguage()
   const content = useRef<HTMLSpanElement>(null)
   const flow = useCanvas()
   const reading = useReadingMode()
@@ -44,7 +46,7 @@ function SelectionMark({ rect, geometry, target, text }: { rect: Box; geometry: 
     content.current.replaceChildren(copy)
   }, [geometry, rect])
   return <button className="selection-mark nodrag nopan" data-selection-target={target}
-    aria-label={`跳到「${text}」的子卡片`} title={`跳到「${text}」的子卡片`}
+    aria-label={t("Jump to child card for “{text}”", { text })} title={t("Jump to child card for “{text}”", { text })}
     style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
     onPointerEnter={() => reading.hover(target)} onPointerLeave={() => reading.hover(null)}
     onFocus={() => reading.hover(target)} onBlur={() => reading.hover(null)}

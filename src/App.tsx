@@ -1,3 +1,4 @@
+import { CanvasLanguageProvider, useCanvasLanguage, type CanvasLanguage } from './i18n'
 import { Button } from '@openai/apps-sdk-ui/components/Button'
 import { DotsHorizontalMoreMenu, Download, FileUpload, Settings, Trash } from '@openai/apps-sdk-ui/components/Icon'
 import { CardActionsContext } from './components/CardActionsContext'
@@ -27,6 +28,7 @@ const edgeTypes = { animatedEdge: AnimatedEdge }
 
 /** Card data and camera state live in the shared canvas store. */
 function InnerApp({ children }: { children?: ReactNode }) {
+  const { t } = useCanvasLanguage()
   const behavior = useCanvasBehavior()
   const localPersistence = behavior.persistence !== 'manual'
   const modelSettings = behavior.modelSettings !== false
@@ -190,10 +192,10 @@ function InnerApp({ children }: { children?: ReactNode }) {
         forceRender((n) => n + 1)
       }
     }
-    reader.onerror = () => setActionError('無法讀取畫布檔案，請重新選擇。')
+    reader.onerror = () => setActionError(t("無法讀取畫布檔案，請重新選擇。"))
     reader.readAsText(file)
     e.target.value = ''
-  }, [canvas, behavior])
+  }, [canvas, behavior, t])
 
   const handleClear = useCallback(() => {
     PersistenceService.clear()
@@ -208,7 +210,7 @@ function InnerApp({ children }: { children?: ReactNode }) {
 
   const providerStatus =
     llmConfig.provider === 'disabled'
-      ? '⚫ LLM 未設定'
+      ? t("⚫ LLM 未設定")
       : llmConfig.provider === 'openai'
         ? '🟢 OpenAI'
         : '🟢 llama.cpp'
@@ -262,29 +264,29 @@ function InnerApp({ children }: { children?: ReactNode }) {
         onConnectionsChange={() => setConnectionsVisible(value => !value)} />
       <ReadingOverlay />
       <SelectionPopover onAddCard={selection => handleAddCard(undefined, selection)} />
-      {contextMenu && <div ref={contextMenuRef} role="menu" aria-label="Canvas actions" className="selection-popover canvas-context-menu">
-        <button role="menuitem" onClick={() => handleAddCard(contextMenu)}>＋ Add card</button>
+      {contextMenu && <div ref={contextMenuRef} role="menu" aria-label={t("Canvas actions")} className="selection-popover canvas-context-menu">
+        <button role="menuitem" onClick={() => handleAddCard(contextMenu)}>＋ {t("Add card")}</button>
       </div>}
       {children}
 
       <details className="canvas-menu">
-        <summary aria-label="Canvas menu" title="Canvas menu"><DotsHorizontalMoreMenu /></summary>
+        <summary aria-label={t("Canvas menu")} title={t("Canvas menu")}><DotsHorizontalMoreMenu /></summary>
         <div className="canvas-menu-panel">
           <Button color="secondary" variant="ghost" block onClick={() => fileInputRef.current?.click()}>
-            <span className="menu-item-content"><FileUpload /><span>匯入畫布</span></span>
+            <span className="menu-item-content"><FileUpload /><span>{t("匯入畫布")}</span></span>
           </Button>
           <input ref={fileInputRef} type="file" accept=".json" onChange={handleImport} hidden />
           <Button color="secondary" variant="ghost" block onClick={handleExport}>
-            <span className="menu-item-content"><Download /><span>匯出畫布</span></span>
+            <span className="menu-item-content"><Download /><span>{t("匯出畫布")}</span></span>
           </Button>
           <Button color="secondary" variant="ghost" block onClick={event => {
             event.currentTarget.closest('details')?.removeAttribute('open')
             setShowConfig(true)
-          }}><span className="menu-item-content"><Settings /><span>設定{modelSettings && ` · ${providerStatus.replace(/[⚫🟢] /gu, '')}`}</span></span></Button>
+          }}><span className="menu-item-content"><Settings /><span>{t("設定")}{modelSettings && ` · ${providerStatus.replace(/[⚫🟢] /gu, '')}`}</span></span></Button>
           {localPersistence && <>
           <div className="menu-divider" />
           <Button color="danger" variant="ghost" block onClick={handleClear}>
-            <span className="menu-item-content"><Trash /><span>清除畫布並重新開始</span></span>
+            <span className="menu-item-content"><Trash /><span>{t("清除畫布並重新開始")}</span></span>
           </Button>
           </>}
         </div>
@@ -299,9 +301,10 @@ function InnerApp({ children }: { children?: ReactNode }) {
   )
 }
 
-function App({ behavior = {}, children }: { behavior?: CanvasBehavior; children?: ReactNode }) {
+function App({ behavior = {}, children, language }: { behavior?: CanvasBehavior; children?: ReactNode; language?: CanvasLanguage }) {
   const [target, setTarget] = useState<HTMLDivElement | null>(null)
   return (
+    <CanvasLanguageProvider language={language}>
     <CanvasBehaviorContext value={behavior}>
     <CardActionsContext value={{ target, setTarget }}>
     <CanvasProvider>
@@ -309,6 +312,7 @@ function App({ behavior = {}, children }: { behavior?: CanvasBehavior; children?
     </CanvasProvider>
     </CardActionsContext>
     </CanvasBehaviorContext>
+    </CanvasLanguageProvider>
   )
 }
 
