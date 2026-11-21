@@ -8,6 +8,7 @@ export interface CanvasBehavior {
   persistence?: 'browser' | 'manual'
   modelSettings?: boolean
   onboardingAlternative?: { label: string; onOpen: () => void }
+  setupHintVisible?: boolean
   resultUpdates?: 'stream' | 'manual'
   onUnsavedChangesChange?(dirty: boolean): void
   onCreateCard?(id: string, parentId: string | null, selection?: SelectionAnchor): Promise<void>

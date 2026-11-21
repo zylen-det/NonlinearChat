@@ -47,6 +47,7 @@ function InnerApp({ children }: { children?: ReactNode }) {
   }, [dirty])
   const [showConfig, setShowConfig] = useState(false)
   const [showGuide, setGuideVisible] = useState(() => localStorage.getItem('infinity-canvas-guide-dismissed') !== 'true')
+  const [guideRequested, setGuideRequested] = useState(false)
   const setShowGuide = (visible: boolean) => {
     setGuideVisible(visible)
     localStorage.setItem('infinity-canvas-guide-dismissed', String(!visible))
@@ -294,12 +295,12 @@ function InnerApp({ children }: { children?: ReactNode }) {
         connectionsVisible={connectionsVisible && !reading.activeId}
         onConnectionsChange={() => setConnectionsVisible(value => !value)} />
       <ReadingOverlay />
-      {!reading.activeId && <CanvasGettingStarted needsModel={modelSettings && llmConfig.provider === 'disabled'}
+      {!reading.activeId && (behavior.setupHintVisible !== false || guideRequested) && <CanvasGettingStarted needsModel={modelSettings && llmConfig.provider === 'disabled'}
         expanded={showGuide} onExpandedChange={setShowGuide}
         onConfigure={() => { setSettingsSection('model'); setShowConfig(true) }}
         alternative={behavior.onboardingAlternative} />}
       <SelectionPopover onAddCard={selection => handleAddCard(undefined, selection)}
-        onModelRequired={modelSettings && llmConfig.provider === 'disabled' ? () => setShowGuide(true) : undefined} />
+        onModelRequired={modelSettings && llmConfig.provider === 'disabled' ? () => { setGuideRequested(true); setShowGuide(true) } : undefined} />
       {contextMenu && <div ref={contextMenuRef} role="menu" aria-label={t("Canvas actions")} className="selection-popover canvas-context-menu">
         <button role="menuitem" onClick={() => handleAddCard(contextMenu)}><Plus aria-hidden="true" />{t("Add card")}</button>
       </div>}
@@ -322,10 +323,11 @@ function InnerApp({ children }: { children?: ReactNode }) {
           }}><span className="menu-item-content"><Settings /><span>{t("設定")}</span></span></Button>
           <Button color="secondary" variant="ghost" block onClick={event => {
             event.currentTarget.closest('details')?.removeAttribute('open')
+            setGuideRequested(true)
             setShowGuide(true)
           }}><span className="menu-item-content">
-            {modelSettings && llmConfig.provider === 'disabled' && <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v6" /><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none" /></svg>}
-            <span>{t(modelSettings && llmConfig.provider === 'disabled' ? 'LLM not configured' : 'Canvas guide')}</span>
+            {modelSettings && llmConfig.provider === 'disabled' && behavior.setupHintVisible !== false && <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v6" /><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none" /></svg>}
+            <span>{t(modelSettings && llmConfig.provider === 'disabled' && behavior.setupHintVisible !== false ? 'LLM not configured' : 'Canvas guide')}</span>
           </span></Button>
           {localPersistence && <>
           <div className="menu-divider" />
