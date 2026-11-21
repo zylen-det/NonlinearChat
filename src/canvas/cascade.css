@@ -1,0 +1,2 @@
+/* Establish the canvas cascade before split SDK styles are loaded. */
+@layer properties, theme, base, components, utilities;

@@ -30,7 +30,7 @@ service connecting them is implemented outside this repository.
 ## Repository boundary
 
 - Keep local browser persistence, user-selected model providers, and shared canvas UI here.
-- Keep Sites/plugin adapters, HTTP storage, host lifecycle and snapshot synchronization, authentication, pairing, conversation providers, polling, platform controls, deployment and submission materials in the consuming repository.
+- Keep Sites/plugin adapters, HTTP storage, host lifecycle and snapshot synchronization, authentication, pairing, conversation providers, polling, platform control behavior, deployment and submission materials in the consuming repository.
 - Consumers depend on this package; this package never depends on private code.
 - Reuse these components through UI props, callbacks and children instead of copying a second canvas UI. Callback types do not contain endpoints, credentials, account scopes or host protocols.
 - Run `npm run check:public`, local tests and the build when changing this boundary. The inventory check complements source review; absence of private IDs alone does not make an adapter suitable for this repo.
@@ -48,3 +48,16 @@ interface using their own settings. `preference` is `auto`, `en`, `zh-Hant` or
 and synchronization. It does not overwrite the standalone language preference.
 Child controls can import `useCanvasLanguage` from `src/i18n/index.tsx` to use the
 same translations. No transport or integration bootstrap is part of this API.
+
+## Optional canvas controls
+
+Render `CanvasCornerControls` from `src/components/CanvasCornerControls.tsx`
+as a child of `App` when the canvas needs a notice, a retry action, or an
+expand action. The component supplies the canvas styles and icons. The
+consumer supplies the labels, callbacks, and conditions for showing each action.
+
+The shared canvas stylesheet uses optional `--canvas-inset-{edge}` CSS inputs
+for its available area and falls back to the browser's safe-area insets.
+Set these inputs when the canvas container reports insets of its own.
+For split builds, load `src/canvas/cascade.css` from the canvas HTML entry
+so component styles take precedence over base resets, regardless of chunk order.
