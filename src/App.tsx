@@ -1,8 +1,9 @@
 import { CanvasLanguageProvider, useCanvasLanguage, type CanvasLanguage } from './i18n'
 import { Button } from '@openai/apps-sdk-ui/components/Button'
-import { DotsHorizontalMoreMenu, Download, FileUpload, Settings, Trash } from '@openai/apps-sdk-ui/components/Icon'
+import { DotsHorizontalMoreMenu, Download, FileUpload, Plus, Settings, Trash } from '@openai/apps-sdk-ui/components/Icon'
 import { CardActionsContext } from './components/CardActionsContext'
 import { CanvasControls } from './components/CanvasControls'
+import { CanvasGettingStarted } from './components/CanvasGettingStarted'
 import { useSafeFloatingPosition } from './components/useSafeFloatingPosition'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Canvas, Background, CanvasProvider } from './canvas/Canvas'
@@ -22,6 +23,8 @@ import type { LLMConfig } from './core/types'
 import { CanvasBehaviorContext, useCanvasBehavior, type CanvasBehavior } from './canvas/behavior'
 import { useReadingMode } from './reading/context'
 import { ReadingModeProvider, ReadingOverlay } from './reading/ReadingMode'
+import { useDraftState } from './canvas/drafts'
+import { DraftProvider } from './canvas/DraftProvider'
 
 const nodeTypes = { explainer: ExplainerNode }
 const edgeTypes = { animatedEdge: AnimatedEdge }
@@ -34,7 +37,21 @@ function InnerApp({ children }: { children?: ReactNode }) {
   const modelSettings = behavior.modelSettings !== false
   const canvas = useCanvas()
   const reading = useReadingMode()
+  const { dirty } = useDraftState()
+  useEffect(() => { behavior.onUnsavedChangesChange?.(dirty) }, [dirty, behavior])
+  useEffect(() => {
+    if (!dirty) return
+    const confirmClose = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
+    window.addEventListener('beforeunload', confirmClose)
+    return () => window.removeEventListener('beforeunload', confirmClose)
+  }, [dirty])
   const [showConfig, setShowConfig] = useState(false)
+  const [showGuide, setGuideVisible] = useState(() => localStorage.getItem('infinity-canvas-guide-dismissed') !== 'true')
+  const setShowGuide = (visible: boolean) => {
+    setGuideVisible(visible)
+    localStorage.setItem('infinity-canvas-guide-dismissed', String(!visible))
+  }
+  const [settingsSection, setSettingsSection] = useState<'model' | undefined>()
   const [appearance, setAppearance] = useState(loadAppearance)
   const light = appearance.theme === 'light'
   const [connectionsVisible, setConnectionsVisible] = useState(true)
@@ -95,7 +112,29 @@ function InnerApp({ children }: { children?: ReactNode }) {
   const [actionError, setActionError] = useState('')
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null)
   const contextMenuRef = useRef<HTMLDivElement>(null)
+  const canvasMenuRef = useRef<HTMLDetailsElement>(null)
   useSafeFloatingPosition(contextMenuRef, contextMenu?.x, contextMenu?.y)
+
+  useEffect(() => {
+    const close = () => { canvasMenuRef.current?.removeAttribute('open') }
+    const outside = (event: PointerEvent) => {
+      if (canvasMenuRef.current?.open && !canvasMenuRef.current.contains(event.target as Node)) close()
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !canvasMenuRef.current?.open) return
+      event.preventDefault()
+      close()
+      canvasMenuRef.current.querySelector('summary')?.focus()
+    }
+    document.addEventListener('pointerdown', outside, true)
+    document.addEventListener('keydown', escape)
+    window.addEventListener('blur', close)
+    return () => {
+      document.removeEventListener('pointerdown', outside, true)
+      document.removeEventListener('keydown', escape)
+      window.removeEventListener('blur', close)
+    }
+  }, [])
 
   useEffect(() => {
     if (!contextMenu) return
@@ -208,14 +247,6 @@ function InnerApp({ children }: { children?: ReactNode }) {
     setLlmConfig(cfg)
   }, [])
 
-  const providerStatus =
-    llmConfig.provider === 'disabled'
-      ? t("⚫ LLM 未設定")
-      : llmConfig.provider === 'openai'
-        ? '🟢 OpenAI'
-        : '🟢 llama.cpp'
-
-
   return (
     <div className={`app${light ? ' light' : ''}${reading.activeId ? ' reading-mode' : ''}`} style={appearanceStyle}
       onKeyDown={e => {
@@ -263,13 +294,18 @@ function InnerApp({ children }: { children?: ReactNode }) {
         connectionsVisible={connectionsVisible && !reading.activeId}
         onConnectionsChange={() => setConnectionsVisible(value => !value)} />
       <ReadingOverlay />
-      <SelectionPopover onAddCard={selection => handleAddCard(undefined, selection)} />
+      {!reading.activeId && <CanvasGettingStarted needsModel={modelSettings && llmConfig.provider === 'disabled'}
+        expanded={showGuide} onExpandedChange={setShowGuide}
+        onConfigure={() => { setSettingsSection('model'); setShowConfig(true) }}
+        alternative={behavior.onboardingAlternative} />}
+      <SelectionPopover onAddCard={selection => handleAddCard(undefined, selection)}
+        onModelRequired={modelSettings && llmConfig.provider === 'disabled' ? () => setShowGuide(true) : undefined} />
       {contextMenu && <div ref={contextMenuRef} role="menu" aria-label={t("Canvas actions")} className="selection-popover canvas-context-menu">
-        <button role="menuitem" onClick={() => handleAddCard(contextMenu)}>＋ {t("Add card")}</button>
+        <button role="menuitem" onClick={() => handleAddCard(contextMenu)}><Plus aria-hidden="true" />{t("Add card")}</button>
       </div>}
       {children}
 
-      <details className="canvas-menu">
+      <details ref={canvasMenuRef} className="canvas-menu" onToggle={event => { if (event.currentTarget.open) setShowGuide(false) }}>
         <summary aria-label={t("Canvas menu")} title={t("Canvas menu")}><DotsHorizontalMoreMenu /></summary>
         <div className="canvas-menu-panel">
           <Button color="secondary" variant="ghost" block onClick={() => fileInputRef.current?.click()}>
@@ -281,8 +317,16 @@ function InnerApp({ children }: { children?: ReactNode }) {
           </Button>
           <Button color="secondary" variant="ghost" block onClick={event => {
             event.currentTarget.closest('details')?.removeAttribute('open')
+            setSettingsSection(undefined)
             setShowConfig(true)
-          }}><span className="menu-item-content"><Settings /><span>{t("設定")}{modelSettings && ` · ${providerStatus.replace(/[⚫🟢] /gu, '')}`}</span></span></Button>
+          }}><span className="menu-item-content"><Settings /><span>{t("設定")}</span></span></Button>
+          <Button color="secondary" variant="ghost" block onClick={event => {
+            event.currentTarget.closest('details')?.removeAttribute('open')
+            setShowGuide(true)
+          }}><span className="menu-item-content">
+            {modelSettings && llmConfig.provider === 'disabled' && <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v6" /><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none" /></svg>}
+            <span>{t(modelSettings && llmConfig.provider === 'disabled' ? 'LLM not configured' : 'Canvas guide')}</span>
+          </span></Button>
           {localPersistence && <>
           <div className="menu-divider" />
           <Button color="danger" variant="ghost" block onClick={handleClear}>
@@ -295,6 +339,7 @@ function InnerApp({ children }: { children?: ReactNode }) {
 
       {showConfig && (
         <SettingsPage appearance={appearance} onAppearanceChange={handleAppearanceChange}
+          initialSection={settingsSection}
           config={modelSettings ? llmConfig : undefined} onSaveConfig={handleSaveConfig} onClose={() => setShowConfig(false)} />
       )}
     </div>
@@ -307,9 +352,11 @@ function App({ behavior = {}, children, language }: { behavior?: CanvasBehavior;
     <CanvasLanguageProvider language={language}>
     <CanvasBehaviorContext value={behavior}>
     <CardActionsContext value={{ target, setTarget }}>
+    <DraftProvider>
     <CanvasProvider>
       <ReadingModeProvider><InnerApp>{children}</InnerApp></ReadingModeProvider>
     </CanvasProvider>
+    </DraftProvider>
     </CardActionsContext>
     </CanvasBehaviorContext>
     </CanvasLanguageProvider>

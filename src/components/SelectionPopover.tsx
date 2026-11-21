@@ -8,7 +8,7 @@ import { useCanvasBehavior } from '../canvas/behavior'
 export type CardSelection = { nodeId: string; text: string; x: number; y: number; selection: SelectionAnchor }
 type Selection = CardSelection
 
-export function SelectionPopover({ onAddCard }: { onAddCard: (selection: CardSelection) => void }) {
+export function SelectionPopover({ onAddCard, onModelRequired }: { onAddCard: (selection: CardSelection) => void; onModelRequired?: () => void }) {
   const { t } = useCanvasLanguage()
   const behavior = useCanvasBehavior()
   const [selection, setSelection] = useState<Selection | null>(null)
@@ -45,6 +45,7 @@ export function SelectionPopover({ onAddCard }: { onAddCard: (selection: CardSel
   }, [])
   const [askSelection, setAskSelection] = useState<Selection | null>(null)
   const explain = (picked: Selection, question = '') => {
+    if (onModelRequired) { setSelection(null); window.getSelection()?.removeAllRanges(); onModelRequired(); return }
     window.dispatchEvent(new CustomEvent('infinity-explain', { detail: { ...picked, text: question ? `${picked.text} — ${question}` : picked.text } }))
     setSelection(null); setAsking(false); setQuestion(''); window.getSelection()?.removeAllRanges()
   }
@@ -57,6 +58,7 @@ export function SelectionPopover({ onAddCard }: { onAddCard: (selection: CardSel
       <button aria-label={"＋ " + t("Add card")} onClick={() => { onAddCard(selection); setSelection(null); window.getSelection()?.removeAllRanges() }}><Plus aria-hidden="true" /><span>{t("Add card")}</span></button>
       <button aria-label={"↗ " + t("Explain")} className="selection-explain" onClick={() => explain(selection)}><ArrowUpRight aria-hidden="true" /><span>{t("Explain")}</span></button>
       <button aria-label={"☷ " + t("Ask")} onClick={() => {
+        if (onModelRequired) { setSelection(null); window.getSelection()?.removeAllRanges(); onModelRequired(); return }
         if (!behavior.onAsk) { setAskSelection(selection); setAsking(true); return }
         void behavior.onAsk(selection.nodeId, selection.text, selection.selection).then(notice => {
           setNotice(notice);

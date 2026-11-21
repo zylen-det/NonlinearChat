@@ -85,7 +85,8 @@ function ColorSetting({ name, label, token, appearance, onChange }: {
   </div>
 }
 
-export function SettingsPage({ appearance, onAppearanceChange, config, onSaveConfig, onClose }: {
+export function SettingsPage({ appearance, onAppearanceChange, config, onSaveConfig, onClose, initialSection }: {
+  initialSection?: 'model'
   appearance: Appearance
   onAppearanceChange: (appearance: Appearance) => void
   config?: LLMConfig
@@ -99,8 +100,12 @@ export function SettingsPage({ appearance, onAppearanceChange, config, onSaveCon
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
     dialog.current?.showModal()
+    if (initialSection === 'model') {
+      dialog.current?.querySelector('.llm-settings')?.scrollIntoView({ block: 'start' })
+      dialog.current?.querySelector<HTMLElement>('#llm-provider')?.focus({ preventScroll: true })
+    }
     return () => { previous?.focus({ preventScroll: true }) }
-  }, [])
+  }, [initialSection])
 
   // Read resolved theme tokens so the swatches always match the actual defaults.
   const fields = [

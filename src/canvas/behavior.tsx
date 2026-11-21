@@ -7,8 +7,11 @@ import type { Viewport } from './store'
 export interface CanvasBehavior {
   persistence?: 'browser' | 'manual'
   modelSettings?: boolean
+  onboardingAlternative?: { label: string; onOpen: () => void }
   resultUpdates?: 'stream' | 'manual'
+  onUnsavedChangesChange?(dirty: boolean): void
   onCreateCard?(id: string, parentId: string | null, selection?: SelectionAnchor): Promise<void>
+  onDuplicateCard?(id: string, sourceId: string): Promise<void>
   onSaveCard?(id: string, text: string): Promise<void>
   onImport?(json: string): Promise<{ viewport?: Viewport }>
   onDelete?(ids: string[], detachIds: string[]): Promise<void>

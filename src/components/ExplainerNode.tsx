@@ -17,6 +17,8 @@ import type { ILLMService } from '../core/types';
 import type { SelectionAnchor } from '../core/selectionAnchor';
 import { createId } from '../core/createId';
 import { traceCanvas } from '../services/CanvasTrace';
+import { useCardDraft } from '../canvas/drafts';
+import { CardContextMenu } from './CardContextMenu';
 
 import { useReadingMode } from "../reading/context";
 
@@ -111,6 +113,9 @@ function ExplainerNode({
   const [editing, setEditing] = useState(false);
   const [focused, setFocused] = useState(false);
   const [editText, setEditText] = useState("");
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const closeContextMenu = useCallback(() => setContextMenu(null), []);
+  useCardDraft(id, editing && editText !== data.text);
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -154,6 +159,39 @@ function ExplainerNode({
   }, [canvas, id, editText, data.text, behavior]);
 
   const handleCancelEdit = useCallback(() => { setEditing(false); setEditText(''); }, []);
+
+  const duplicateCard = async () => {
+    const source = canvas.getNode(id);
+    if (!source) return;
+    const newId = createId();
+    const w = source.width ?? 360, h = source.height ?? 240;
+    const position = { x: source.position.x + w + 40, y: source.position.y };
+    const nodes = canvas.getNodes();
+    for (let attempt = 0; attempt <= nodes.length; attempt++) {
+      if (!nodes.some(node => position.x < node.position.x + (node.width ?? 360) + 20 && position.x + w + 20 > node.position.x && position.y < node.position.y + (node.height ?? 240) + 20 && position.y + h + 20 > node.position.y)) break;
+      position.y += h + 40;
+    }
+    canvas.setNodes(current => [...current.map(node => ({ ...node, selected: false })), {
+      ...source, id: newId, position, selected: true,
+      data: { ...source.data, parentId: null, status: 'idle', errorMessage: '', terms: [...data.terms], userTerms: [...(data.userTerms ?? [])] },
+    }]);
+    if (behavior.onDuplicateCard) {
+      try { await behavior.onDuplicateCard(newId, id); }
+      catch (error) { canvas.setNodes(current => current.filter(node => node.id !== newId)); throw error; }
+    } else {
+    try { await behavior.onCreateCard?.(newId, null); }
+    catch (error) { canvas.setNodes(current => current.filter(node => node.id !== newId)); throw error; }
+    try { await behavior.onSaveCard?.(newId, data.text); }
+    catch (error) { canvas.updateNodeData(newId, { text: data.text, status: 'error', errorMessage: error instanceof Error ? error.message : String(error) }); throw error; }
+    }
+    void canvas.fitView({ nodes: [{ id: newId }], padding: 0.4, maxZoom: Math.min(1, canvas.getZoom()), duration: 0 });
+  };
+  const deleteCard = async () => {
+    const children = canvas.getNodes().filter(node => node.data.parentId === id).map(node => node.id);
+    await behavior.onDelete?.([id], children);
+    canvas.setNodes(current => current.filter(node => node.id !== id).map(node => node.data.parentId === id ? { ...node, data: { ...node.data, parentId: null } } : node));
+    canvas.setEdges(current => current.filter(edge => edge.source !== id && edge.target !== id));
+  };
 
   /* ---- Flow A: 點擊名詞 → 立即建立節點 + 連接線 + 串流 LLM ---- */
   const handleTermClick = useCallback(
@@ -496,6 +534,19 @@ function ExplainerNode({
        data-node-id={id}
        className={`explainer-card animate-pop${selected ? " has-focus" : ""}${reading.activeId === id ? " reading-active" : ""}`}
        tabIndex={0}
+       onContextMenu={event => {
+         if ((event.target as Element).closest('input, textarea, [contenteditable]')) return;
+         event.preventDefault(); event.stopPropagation();
+         canvas.setNodes(current => current.map(node => ({ ...node, selected: node.id === id })));
+         setContextMenu({ x: event.clientX, y: event.clientY });
+       }}
+       onKeyDown={event => {
+         if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
+         if ((event.target as Element).closest('input, textarea, [contenteditable]')) return;
+         event.preventDefault(); event.stopPropagation();
+         const rect = event.currentTarget.getBoundingClientRect();
+         setContextMenu({ x: rect.left + 24, y: rect.top + 24 });
+       }}
        style={{
          border: "1px solid transparent",
          padding: 24,
@@ -515,11 +566,14 @@ function ExplainerNode({
        }}
      >
       <CardSurface />
+      {contextMenu && <CardContextMenu {...contextMenu} disabled={isLoading || editing || !!reading.activeId} onClose={closeContextMenu}
+        onEdit={() => { setEditText(data.text); setEditing(true); }}
+        onCopy={() => navigator.clipboard.writeText(data.text)} onDuplicate={duplicateCard} onDelete={deleteCard} />}
       <CardActions id={id}><div role="group" aria-label={t("Card actions")} className={`card-actions nodrag nopan${reading.activeId ? " reading-card-actions" : ""}`} onPointerDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
         <button disabled={isLoading} title={editing ? t("Save (Ctrl/⌘ Enter)") : t("Edit card (E)")} aria-label={editing ? t("Save card") : t("Edit card")} aria-keyshortcuts={editing ? "Control+Enter Meta+Enter" : "E"} onClick={() => { if (editing) void handleSaveEdit(); else { setEditText(data.text); setEditing(true); } }}>{editing ? <><span aria-hidden="true">✓</span><span>{t("Save")}</span></> : <><kbd aria-hidden="true">E</kbd><span>{t("Edit")}</span></>}</button>
         {editing && <button aria-label={t("Cancel editing")} title={t("Cancel (Escape)")} onClick={handleCancelEdit}>×</button>}
-        <button title={t("Read card (R)")} aria-label={t("Read card")} aria-keyshortcuts="R" onClick={() => setFocused(true)}><kbd aria-hidden="true">R</kbd><span>{t("Read")}</span></button>
-        <button title={t("在畫布中縮放 (Z)")} aria-label={t("Zoom card")} aria-keyshortcuts="Z" onClick={() => reading.enter(id)}><kbd aria-hidden="true">Z</kbd><span>{t("Zoom")}</span></button>
+        <button className="card-mode-action" title={t("Read card (R)")} aria-label={t("Read card")} aria-keyshortcuts="R" onClick={() => setFocused(true)}><kbd aria-hidden="true">R</kbd><span>{t("Read")}</span></button>
+        <button className="card-mode-action" title={t("在畫布中縮放 (Z)")} aria-label={t("Zoom card")} aria-keyshortcuts="Z" onClick={() => reading.enter(id)}><kbd aria-hidden="true">Z</kbd><span>{t("Zoom")}</span></button>
       </div></CardActions>
       {focused && <FocusCard initialId={id} onClose={() => setFocused(false)} />}
       <NodeResizer minWidth={200} minHeight={100} isVisible={selected && !reading.activeId} />

@@ -4,7 +4,7 @@ import { CardActionsContext } from './CardActionsContext'
 import { useCanvas, useViewport } from '../canvas/context'
 import { useReadingMode } from '../reading/context'
 import { Button } from '@openai/apps-sdk-ui/components/Button'
-import { BookOpen, Collapse, Expand, Minus, Plus } from '@openai/apps-sdk-ui/components/Icon'
+import { BookOpen, Collapse, ExitLogout, Expand, Minus, Plus } from '@openai/apps-sdk-ui/components/Icon'
 
 export function CanvasControls({ onAddCard, readingMode, connectionsVisible, onConnectionsChange, onReadingModeChange }: {
   onAddCard: () => void
@@ -84,7 +84,12 @@ export function CanvasControls({ onAddCard, readingMode, connectionsVisible, onC
     </div>
     </div>
     <div className="controls-toggle-anchor">
+    <div className="controls-actions-row">
     <div ref={setTarget} id="mobile-card-actions" role="toolbar" aria-label={t("Selected card actions")} />
+    {readingMode && <Button className="reading-close canvas-icon" color="secondary" variant="outline" size="2xl" uniform
+      aria-label={t("退出縮放模式")} title={`${t("退出縮放模式")} (Esc)`} aria-keyshortcuts="Escape"
+      onClick={onReadingModeChange}><ExitLogout /></Button>}
+    </div>
     <Button className="canvas-icon controls-toggle" color="secondary" variant="ghost" size="2xl" uniform
       aria-label={expanded ? t("Collapse canvas controls") : t("Expand canvas controls")} aria-expanded={expanded}
       aria-controls="canvas-controls-items" title={expanded ? t("收起工具列") : t("展開工具列")} onClick={() => setExpanded(value => !value)}>

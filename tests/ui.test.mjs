@@ -511,7 +511,7 @@ test('add cards from canvas actions, blank-space menu and selected words, then e
   await page.mouse.click(700, 700)
   assert.equal(await menu.count(), 0)
   await page.mouse.click(900, 700, { button: 'right' })
-  await menu.getByRole('menuitem', { name: '＋ Add card', exact: true }).click()
+  await menu.getByRole('menuitem', { name: 'Add card', exact: true }).click()
   let blank = page.locator('.explainer-card').filter({ has: page.getByRole('button', { name: 'Tap to edit', exact: true }) })
   await blank.waitFor()
   await page.waitForTimeout(600)
