@@ -15,6 +15,8 @@ test('layout survives disk restore and answer writes, stays private, and validat
   const board = store.create()
   const other = store.create()
   store.write(board.boardId, { id: 'root', parentId: null, title: 'Root', content: 'MFCC', terms: ['MFCC'] })
+  const read = store.read.bind(store)
+  store.read = boardId => Object.assign(read(boardId), { webTitle: 'Private website title', canvas_name: 'Account metadata' })
   const server = createMcpServer(store, '<html></html>')
   const client = new Client({ name: 'layout-test', version: '' })
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
@@ -37,6 +39,7 @@ test('layout survives disk restore and answer writes, stays private, and validat
   for (const name of ['read_canvas', 'open_canvas']) {
     const result = await client.callTool({ name, arguments: { boardId: board.boardId } })
     assert.deepEqual(result._meta?.canvasLayout, layout)
+    assert.deepEqual(Object.keys(result.structuredContent!).sort(), ['blocks', 'boardId', 'revision'], 'store adapter metadata stays outside the declared MCP output schema')
     assert.equal((result.structuredContent as Record<string, unknown>).layout, undefined, 'coordinates stay out of model-visible content')
   }
   assert.deepEqual(store.read(other.boardId).layout, undefined)

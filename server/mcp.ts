@@ -28,9 +28,9 @@ const canvasOutput = z.object({
 })
 
 function result(board: CanvasSnapshot) {
-  const { layout, ...snapshot } = board
+  const { layout, boardId, revision, blocks } = board
   return {
-    structuredContent: snapshot,
+    structuredContent: { boardId, revision, blocks },
     ...(layout ? { _meta: { canvasLayout: layout } } : {}),
     content: [{ type: 'text' as const, text: `Canvas ${board.boardId}, revision ${board.revision}: ${board.blocks.length} blocks. Complete block content is in structuredContent.` }],
   }
