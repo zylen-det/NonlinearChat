@@ -1,0 +1,24 @@
+<!-- Inline before the app bundle so a cold load paints the saved canvas appearance. -->
+<style>
+  html { color-scheme: dark; background: var(--canvas-page-background, #131313); }
+  html[data-theme="light"] { color-scheme: light; background: var(--canvas-page-background, #f9f9f9); }
+  body { background: inherit; }
+</style>
+<script>
+  (() => {
+    const root = document.documentElement;
+    let theme = 'dark';
+    let appearance;
+    try {
+      try { appearance = JSON.parse(localStorage.getItem('infinity-appearance') || 'null'); } catch {}
+      const saved = appearance?.theme;
+      const legacy = localStorage.getItem('infinity-theme');
+      if (saved === 'light' || saved === 'dark') theme = saved;
+      else if (legacy === 'light' || legacy === 'dark') theme = legacy;
+    } catch {}
+    root.dataset.theme = theme;
+    if (appearance?.theme === theme && /^#[\da-f]{6}$/i.test(appearance?.canvas || '')) {
+      root.style.setProperty('--canvas-page-background', appearance.canvas);
+    }
+  })();
+</script>

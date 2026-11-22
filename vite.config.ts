@@ -1,4 +1,5 @@
 import tailwindcss from '@tailwindcss/vite'
+import { readFileSync } from 'node:fs'
 import { defineConfig } from "vite";
 
 // Vite 8 + Rolldown uses the OXC compiler for JSX by default.
@@ -8,7 +9,11 @@ import { defineConfig } from "vite";
 // conflict that occurs when the React plugin's Fast Refresh transform
 // interacts with Rolldown's import hoisting for react/react-dom.
 export default defineConfig({
-  plugins: [tailwindcss()],
+  plugins: [tailwindcss(), {
+    name: 'canvas-appearance-head',
+    transformIndexHtml: { order: 'post', handler: html => html.replace(/<meta\s+charset=[^>]+>/i, meta =>
+      meta + readFileSync(new URL('./src/appearance-head.html', import.meta.url), 'utf8')) },
+  }],
   resolve: { alias: { 'codemirror-markdown-hybrid': new URL('./node_modules/codemirror-markdown-hybrid/lib/index.js', import.meta.url).pathname } },
   oxc: {
     jsx: {

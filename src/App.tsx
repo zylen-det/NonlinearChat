@@ -60,7 +60,10 @@ function InnerApp({ children }: { children?: ReactNode }) {
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = light ? 'light' : 'dark'
-  }, [light])
+    document.documentElement.style.colorScheme = light ? 'light' : 'dark'
+    if (appearance.canvas) document.documentElement.style.setProperty('--canvas-page-background', appearance.canvas)
+    else document.documentElement.style.removeProperty('--canvas-page-background')
+  }, [light, appearance.canvas])
 
   // Keep local canvas tabs in sync with changes to saved appearance preferences.
   useEffect(() => {
