@@ -647,7 +647,7 @@ function ExplainerNode({
                 <span /><span /><span />
               </div>
             )}
-            {!data.text.trim() && !isLoading && <button className="empty-card-hint nodrag nopan" onPointerDown={e => e.stopPropagation()} onClick={() => { setEditText(''); setEditing(true); }}>{t("Tap to edit")}</button>}
+            {!data.text.trim() && !isLoading && <button className="empty-card-hint nodrag nopan" onPointerDown={e => e.stopPropagation()} onClick={() => { setEditText(''); setEditing(true); }}>{t("Paste or edit")}</button>}
             {body.trim() && <div className="card-explanation nodrag nopan" onPointerDown={e => e.stopPropagation()}><MarkdownContent text={body} /></div>}
             {isLoading && behavior.onCancel && (
               <div className="card-loading-footer nodrag nopan" onPointerDown={e => e.stopPropagation()}>
