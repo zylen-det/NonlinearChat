@@ -5,6 +5,7 @@ import { ViewportPortal } from '../canvas/Canvas'
 import type { AnimatedEdgeData } from '../core/types'
 import { resolveSelection, selectionBody } from '../core/selectionAnchor'
 import { traceCanvas } from '../services/CanvasTrace'
+import { SelectionMarkContent } from './SelectionMarkContent'
 
 import { useReadingMode } from '../reading/context'
 
@@ -26,25 +27,8 @@ function boundary(box: Box, toward: Point): Point {
 
 function SelectionMark({ rect, geometry, target, text }: { rect: Box; geometry: Geometry; target: string; text: string }) {
   const { t } = useCanvasLanguage()
-  const content = useRef<HTMLSpanElement>(null)
   const flow = useCanvas()
   const reading = useReadingMode()
-  useLayoutEffect(() => {
-    if (!content.current || !geometry.body || !geometry.bodyBox) return
-    // Mirror the original rendered DOM and clip it to this line. This keeps bold,
-    // inline code, and KaTeX aligned while painting the mark above every edge.
-    const copy = geometry.body.cloneNode(true) as HTMLElement
-    const style = getComputedStyle(geometry.body)
-    Object.assign(copy.style, {
-      position: 'absolute', margin: '0', width: `${geometry.bodyBox.width}px`,
-      left: `${geometry.bodyBox.x - rect.x}px`, top: `${geometry.bodyBox.y - rect.y}px`,
-      font: style.font, lineHeight: style.lineHeight, letterSpacing: style.letterSpacing,
-      color: 'var(--text)', pointerEvents: 'none',
-    })
-    copy.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'))
-    copy.querySelectorAll('a,button,input,[tabindex]').forEach(el => el.setAttribute('tabindex', '-1'))
-    content.current.replaceChildren(copy)
-  }, [geometry, rect])
   return <button className="selection-mark nodrag nopan" data-selection-target={target}
     aria-label={t("Jump to child card for “{text}”", { text })} title={t("Jump to child card for “{text}”", { text })}
     style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
@@ -58,7 +42,7 @@ function SelectionMark({ rect, geometry, target, text }: { rect: Box; geometry: 
       flow.setNodes(nodes => nodes.map(node => ({ ...node, selected: node.id === target })))
       traceCanvas('viewport-request', { source: 'selection-navigation', target, before: flow.getViewport() }, true)
       void flow.fitView({ nodes: [{ id: target }], padding: 0.4, maxZoom: 1, duration: 250 })
-    }}><span aria-hidden="true" ref={content} /></button>
+    }}>{geometry.body && geometry.bodyBox && <SelectionMarkContent body={geometry.body} layout={{ width: geometry.bodyBox.width, left: geometry.bodyBox.x - rect.x, top: geometry.bodyBox.y - rect.y }} />}</button>
 }
 
 function AnimatedEdge(props: Record<string, unknown>) {

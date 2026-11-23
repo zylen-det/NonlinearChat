@@ -75,13 +75,13 @@ test('Read mode highlights saved selections and opens child cards with one click
   assert.equal(await dialog.locator('.focus-selection-link').count(), 2, 'missing quotes and unexplained terms have no links')
   const assertAligned = async () => {
     await eventually(async () => {
-      const quote = await dialog.locator('.focus-body strong').filter({ hasText: 'duplicate' }).nth(1).boundingBox()
+      const quote = await dialog.locator('.focus-body > .markdown-content strong').filter({ hasText: 'duplicate' }).nth(1).boundingBox()
       const highlight = await mark.locator('span').first().boundingBox()
       return quote && highlight && Math.abs(quote.x - highlight.x) < 2 && Math.abs(quote.y - highlight.y) < 2
     })
   }
   await assertAligned()
-  assert.equal(await dialog.locator('.focus-body code').innerText(), 'inline code')
+  assert.equal(await dialog.locator('.focus-body > .markdown-content code').innerText(), 'inline code')
   const formatted = dialog.locator('.focus-selection-link[data-selection-target="formatted"]')
   assert.ok(await formatted.locator('span').count() > 0, 'selections spanning Markdown elements remain linked')
   await page.setViewportSize({ width: 390, height: 844 })

@@ -214,7 +214,8 @@ button:focus-visible, .explainer-card:focus-visible { outline:2px solid var(--te
 .canvas .canvas__viewport-portal { z-index:30; pointer-events:none; }
 .selection-mark-layer { position:absolute; inset:0; pointer-events:none; }
 .selection-mark { position:absolute; display:block; box-sizing:border-box; margin:0; padding:0; border:0; overflow:hidden; border-radius:3px; background:var(--float); color:var(--text); box-shadow:inset 0 -1px var(--muted); pointer-events:auto; cursor:pointer; text-align:left; }
-.selection-mark:hover,.selection-mark:focus-visible { box-shadow:inset 0 -2px var(--text),0 0 0 2px var(--card-border); }
+.selection-mark:hover,.selection-mark:focus-visible,
+.focus-selection-link:hover .selection-mark,.focus-selection-link:focus-visible .selection-mark { box-shadow:inset 0 -2px var(--text),0 0 0 2px var(--card-border); }
 .selection-mark > span { pointer-events:none; }
 .card-content ::selection { background:var(--card-border); color:var(--text); }
 
@@ -306,10 +307,7 @@ button:focus-visible, .explainer-card:focus-visible { outline:2px solid var(--te
 .focus-body { position:relative; font-size:16px; line-height:1.85; color:var(--secondary); }
 .focus-selection-highlights { position:absolute; inset:0; pointer-events:none; }
 .focus-selection-link { position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0; border:0; background:none; pointer-events:none; }
-.focus-selection-link > span { position:absolute; border-radius:3px; background:color-mix(in srgb,var(--secondary) 16%,transparent); box-shadow:inset 0 -1px var(--muted); pointer-events:auto; cursor:pointer; }
-.focus-selection-link:hover > span { background:color-mix(in srgb,var(--secondary) 24%,transparent); }
 .focus-selection-link:focus-visible { outline:none; }
-.focus-selection-link:focus-visible > span { outline:2px solid var(--secondary); outline-offset:2px; }
 .focus-navigation { position:fixed; top:calc(var(--app-safe-top) + 24px); right:calc(var(--app-safe-right) + 20px); z-index:2; }
 .focus-close { position:fixed; z-index:2; top:auto; left:auto; right:calc(var(--app-safe-right) + 20px); bottom:calc(var(--app-safe-bottom) + 24px); }
 .wordlist { position:absolute; top:54px; right:0; box-sizing:border-box; width:min(290px,calc(100vw - 40px)); max-height:calc(100dvh - var(--app-safe-top) - var(--app-safe-bottom) - 160px); overflow:auto; padding:8px; border:1px solid var(--card-border); border-radius:var(--radius-2xl); background:var(--float); box-shadow:var(--shadow-md); font-size:14px; }
