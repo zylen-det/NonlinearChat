@@ -10,13 +10,19 @@ Double-click the zoom percentage to enter a precise value. With the percentage b
 
 Use **Reset zoom** to show all cards in the normal canvas view. When zoom mode is active, the same control fits the reading card instead.
 
-## Focus on reading
+## Read a card
 
-1. Select a card and use **Read**, or choose the zoom-mode control in the canvas toolbar.
-2. Read the focused card without the surrounding connection lines.
-3. Use the exit control above the toolbar, or Escape, to return to the canvas.
+Select a card and choose **Read**, or press R while the card has focus. The card opens as a reading page.
 
-The Z shortcut enters zoom mode when focus is outside an editor or other interactive control. Card dragging is disabled while zoom mode is active.
+Passages that already have child cards are highlighted in the text. Click or tap a highlight to read the linked child immediately, using the same navigation as **Node navigation (⋯) → Child nodes**. You can also focus a highlight with Tab and activate it with Enter or Space. This opens an existing card; it does not generate another answer.
+
+Saved text selections identify the linked occurrence, including repeated words and phrases spanning Markdown formatting. If the selected passage has been removed, its highlight disappears; the child remains available in Node navigation. For older cards without a saved text selection, a matching child title can identify the passage instead.
+
+Use Node navigation to return to a parent or choose another child. **Back to canvas** exits Read mode. Escape closes an open navigation menu first, then exits Read mode.
+
+## Zoom into a card
+
+Use the zoom-mode control in the canvas toolbar, choose **Zoom card**, or press Z when focus is outside an editor or other interactive control. The card stays on the canvas with a reading minimap, while surrounding connection lines are hidden and card dragging is disabled. Use the exit control above the toolbar, or Escape, to return to the normal canvas.
 
 ## Show connections and controls
 

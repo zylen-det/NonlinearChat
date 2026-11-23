@@ -41,6 +41,76 @@ async function chooseTheme(page, theme) {
   await settings.getByRole('button', { name: 'Back to canvas', exact: true }).click()
 }
 
+test('Read mode highlights saved selections and opens child cards with one click or keyboard action', async t => {
+  const base = await startVite(t)
+  const browser = await chromium.launch({ headless: true, executablePath: '/usr/bin/chromium' })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.addInitScript(() => {
+    const make = (id, title, body, parentId, x) => ({ id, type: 'explainer', position: { x, y: 120 }, width: 360, height: 320,
+      data: { text: `【${title}】\n\n${body}`, terms: [], userTerms: [], parentId, status: 'idle', w: 360, h: 320 } })
+    const anchor = (text, prefix = '', suffix = '') => ({ text, start: 0, end: text.length, prefix, suffix })
+    localStorage.setItem('infinity-explainer-canvas', JSON.stringify({ format: 'infinity-explainer-rf', viewport: { x: 0, y: 0, zoom: 1 },
+      nodes: [make('root', 'Read directly', 'Prefix one **duplicate** suffix one\n\nPrefix two **duplicate** suffix two\n\nA phrase with **bold** and `inline code` is already explained.\n\nAn unexplained term stays as ordinary text.', null, 80),
+        make('child', 'A different answer title', 'This is the child answer. Continue to the nested card.', 'root', 520),
+        make('formatted', 'Formatted answer', 'Formatting is preserved in the source card.', 'root', 960),
+        make('stale', 'Old selection', 'The source quote was deleted.', 'root', 1400),
+        make('nested', 'nested', 'A deeper answer.', 'child', 1840)],
+      edges: [
+        { id: 'second', source: 'root', target: 'child', type: 'animatedEdge', data: { selection: anchor('duplicate', 'Prefix two ', ' suffix two') } },
+        { id: 'formatted', source: 'root', target: 'formatted', type: 'animatedEdge', data: { selection: anchor('bold and inline code') } },
+        { id: 'stale', source: 'root', target: 'stale', type: 'animatedEdge', data: { selection: anchor('deleted quote') } },
+        { id: 'nested', source: 'child', target: 'nested', type: 'animatedEdge' },
+      ] }))
+  })
+  await page.goto(base)
+  const root = page.locator('[data-node-id="root"]')
+  await root.waitFor(); await root.focus(); await root.press('r')
+  const dialog = page.getByRole('dialog', { name: 'Read directly', exact: true })
+  const mark = dialog.locator('.focus-selection-link[data-selection-target="child"]')
+  await mark.locator('span').first().waitFor()
+  assert.equal(await dialog.locator('.wordlist').count(), 0)
+  assert.equal(await dialog.locator('.focus-selection-link').count(), 2, 'missing quotes and unexplained terms have no links')
+  const assertAligned = async () => {
+    await eventually(async () => {
+      const quote = await dialog.locator('.focus-body strong').filter({ hasText: 'duplicate' }).nth(1).boundingBox()
+      const highlight = await mark.locator('span').first().boundingBox()
+      return quote && highlight && Math.abs(quote.x - highlight.x) < 2 && Math.abs(quote.y - highlight.y) < 2
+    })
+  }
+  await assertAligned()
+  assert.equal(await dialog.locator('.focus-body code').innerText(), 'inline code')
+  const formatted = dialog.locator('.focus-selection-link[data-selection-target="formatted"]')
+  assert.ok(await formatted.locator('span').count() > 0, 'selections spanning Markdown elements remain linked')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await assertAligned()
+  await page.screenshot({ path: 'artifacts/read-selection-mobile.png', fullPage: true })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await assertAligned()
+  await page.screenshot({ path: 'artifacts/read-selection-desktop.png', fullPage: true })
+  await mark.locator('span').first().click()
+  const child = page.getByRole('dialog', { name: 'A different answer title', exact: true })
+  await child.waitFor()
+  assert.equal(await child.locator('.wordlist').count(), 0, 'direct navigation does not open the menu')
+  assert.match(await child.locator('.focus-body').innerText(), /This is the child answer/)
+  const nested = child.getByRole('button', { name: 'Jump to child card for “nested”', exact: true })
+  await nested.waitFor(); await nested.focus(); await nested.press('Enter')
+  await page.getByRole('dialog', { name: 'nested', exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Node navigation', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Parent cards' }).getByRole('button', { name: 'Read directly', exact: true }).click()
+  await dialog.waitFor()
+  await page.keyboard.press('Escape')
+  assert.equal(await dialog.locator('.wordlist').count(), 0)
+  await dialog.locator('.focus-selection-link[data-selection-target="formatted"]').focus()
+  await page.keyboard.press('Space')
+  await page.getByRole('dialog', { name: 'Formatted answer', exact: true }).waitFor()
+  await page.keyboard.press('Escape')
+  assert.equal(await page.getByRole('dialog').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('left drag, Markdown/math hybrid editing, save/cancel and parent navigation', async t => {
   const base = await startVite(t)
   const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined) })

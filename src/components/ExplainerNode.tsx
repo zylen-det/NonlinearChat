@@ -8,6 +8,7 @@ import { NodeResizer } from "../canvas/Canvas";
 import type { ExplainerNodeData } from "../core/types";
 import { HybridMarkdownEditor } from "./HybridMarkdownEditor";
 import { MarkdownContent } from "./MarkdownContent";
+import { FocusSelectionHighlights } from './FocusSelectionHighlights';
 import { CardSurface } from "./CardSurface";
 import { CardActions } from './CardActions';
 import { getClickableTerms } from "../core/types";
@@ -676,6 +677,7 @@ function FocusCard({ initialId, onClose }: { initialId: string; onClose: () => v
   const dialogRef = useRef<HTMLElement>(null);
   const navigationRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const card = nodes.find(node => node.id === activeId);
   // Older local canvases stored the relationship only on the connection.
   // Explicit parent metadata (including a root's null) takes precedence.
@@ -685,6 +687,12 @@ function FocusCard({ initialId, onClose }: { initialId: string; onClose: () => v
     return edges.find(edge => edge.target === node.id && edge.source !== node.id)?.source ?? null;
   };
   const leaves = nodes.filter(node => node.id !== activeId && node.type === 'explainer' && parentOf(node) === activeId);
+  const selectionLinks = leaves.flatMap(leaf => {
+    const selection = edges.find(edge => edge.source === activeId && edge.target === leaf.id)?.data?.selection as SelectionAnchor | undefined;
+    const title = String(leaf.data.text ?? '').match(/^【(.+?)】/)?.[1];
+    const anchor = selection ?? (title ? { text: title, start: 0, end: title.length, prefix: '', suffix: '' } : undefined);
+    return anchor ? [{ target: leaf.id, anchor }] : [];
+  });
   const text = String(card?.data.text ?? '');
   const ancestors: { id: string; title: string }[] = [];
   const visited = new Set([activeId]);
@@ -753,7 +761,10 @@ function FocusCard({ initialId, onClose }: { initialId: string; onClose: () => v
       </aside>}
     </div>
     <Button className="focus-close canvas-icon" color="secondary" variant="outline" size="2xl" uniform onClick={onClose} aria-label={t("Back to canvas")} title={t("Exit read mode (Esc)")}><ExitLogout /></Button>
-    <main className="focus-paper"><h1>{title}</h1><div className="focus-body" data-node-root={activeId}><MarkdownContent text={body} /></div></main>
+    <main className="focus-paper"><h1>{title}</h1><div ref={bodyRef} className="focus-body" data-node-root={activeId}>
+      <MarkdownContent text={body} />
+      <FocusSelectionHighlights key={activeId} bodyRef={bodyRef} links={selectionLinks} onNavigate={jump} />
+    </div></main>
   </section>, document.querySelector('.app')!);
 }
 
