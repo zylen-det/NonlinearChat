@@ -1,5 +1,5 @@
-import { TermRegistry } from './TermRegistry'
-import { LLMService } from '../services/LLMService'
+import { TermRegistry } from './TermRegistry.ts'
+import { LLMService } from '../services/LLMService.ts'
 import type { ILLMService } from './types'
 
 /**
