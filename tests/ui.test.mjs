@@ -1093,3 +1093,141 @@ test('standalone language follows the browser, persists independently and preser
   await page.getByRole('textbox', { name: '卡片 Markdown 編輯器' }).waitFor()
   assert.deepEqual(errors, [])
 })
+
+test('generated cards incrementally resolve tier width and natural content height', async t => {
+  const base = await startVite(t)
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined) })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } })
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.addInitScript(() => {
+    localStorage.setItem('infinity-explainer-llm-config', JSON.stringify({ provider: 'llama.cpp', model: 'test', endpoint: 'http://localhost:8001/v1', apiKey: '' }))
+    localStorage.setItem('infinity-explainer-canvas', JSON.stringify({ format: 'infinity-explainer-rf', edges: [], viewport: { x: 0, y: 0, zoom: 1 },
+      nodes: [{ id: 'root', type: 'explainer', position: { x: 80, y: 120 }, width: 380, height: 240,
+        data: { text: 'Source card', terms: [], userTerms: [], status: 'idle', w: 380, h: 240 } }] }))
+  })
+  let tier = 'compact'
+  await page.route('http://localhost:8001/v1/**', route => route.fulfill({ contentType: 'text/event-stream', body:
+    'data: ' + JSON.stringify({ choices: [{ delta: { content: `---WIDTH:${tier}---\n` + 'Content paragraph with enough words to wrap naturally.\n\n'.repeat(12) + '\n---TERMS---\n[]' }, finish_reason: null }] }) + '\n\n' +
+    'data: ' + JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] }) + '\n\n' }))
+  await page.goto(base)
+  await page.locator('[data-node-id="root"]').waitFor()
+  for (const [name, width] of [['compact', 280], ['standard', 380], ['wide', 520]]) {
+    tier = name
+    await page.evaluate(term => window.dispatchEvent(new CustomEvent('infinity-explain', { detail: { nodeId: 'root', text: term, x: 440, y: 240 } })), name)
+    await eventually(async () => page.evaluate(term => {
+      const nodes = JSON.parse(localStorage.getItem('infinity-explainer-canvas')).nodes
+      return nodes.some(n => n.data.text.startsWith(`【${term}】`) && n.data.status === 'idle' && n.data.layoutPending === false)
+    }, name))
+    await page.waitForTimeout(800)
+    const result = await page.evaluate(term => {
+      const nodes = JSON.parse(localStorage.getItem('infinity-explainer-canvas')).nodes
+      const node = nodes.find(n => n.data.text.startsWith(`【${term}】`))
+      const card = document.querySelector(`[data-node-id="${node.id}"]`)
+      const content = card.querySelector('.card-content')
+      return { width: node.width, height: node.height, actualWidth: card.offsetWidth, actualHeight: card.offsetHeight,
+        overflow: content.scrollHeight - content.clientHeight,
+        overlaps: nodes.filter(n => n.id !== node.id).some(n => node.position.x < n.position.x + n.width + 39 && node.position.x + node.width + 39 > n.position.x && node.position.y < n.position.y + n.height + 39 && node.position.y + node.height + 39 > n.position.y) }
+    }, name)
+    assert.equal(result.width, width)
+    assert.equal(result.actualWidth, width)
+    assert.equal(result.height, result.actualHeight)
+    assert.ok(result.height > 240)
+    assert.ok(result.overflow <= 1)
+    assert.equal(result.overlaps, false)
+  }
+  assert.deepEqual(errors, [])
+})
+
+
+test('live stream expands upward locally, caps only when boxed, and keeps its final rectangle', async t => {
+  const base = await startVite(t)
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined) })
+  t.after(() => browser.close())
+  for (const boxed of [false, true]) await t.test(boxed ? 'constrained space scrolls' : 'upper space supplies blocked downward growth', async t => {
+    let stream
+    const api = createHttpServer((req, res) => {
+      res.setHeader('Access-Control-Allow-Origin', '*')
+      res.setHeader('Access-Control-Allow-Headers', '*')
+      if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return }
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' }); res.flushHeaders(); stream = res
+    })
+    await new Promise(resolve => api.listen(0, '127.0.0.1', resolve))
+    t.after(async () => { api.closeAllConnections(); await new Promise(resolve => api.close(resolve)) })
+    const page = await browser.newPage({ viewport: { width: 1700, height: 1100 } })
+    t.after(() => page.close())
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    await page.addInitScript(({ endpoint, boxed }) => {
+      localStorage.setItem('infinity-canvas-guide-dismissed', 'true')
+      localStorage.setItem('infinity-explainer-llm-config', JSON.stringify({ provider: 'llama.cpp', model: 'test', endpoint, apiKey: '' }))
+      const node = (id, x, y, width, height) => ({ id, type: 'explainer', position: { x, y }, width, height,
+        data: { text: `【${id}】\n\nSource content`, terms: [], userTerms: [], status: 'idle', w: width, h: height } })
+      const nodes = [node('root', 80, 120, 380, 240), node('lower', -1000, 400, 4000, 100)]
+      if (boxed) nodes.push(node('upper', -1000, -240, 4000, 100), node('right', 1060, -2000, 100, 4000))
+      if (!localStorage.getItem('infinity-explainer-canvas')) localStorage.setItem('infinity-explainer-canvas', JSON.stringify({ format: 'infinity-explainer-rf', nodes, edges: [], viewport: { x: 0, y: 0, zoom: 1 } }))
+    }, { endpoint: `http://127.0.0.1:${api.address().port}/v1`, boxed })
+    await page.goto(base)
+    await page.locator('[data-node-id="root"]').waitFor()
+    const sourceRect = await page.locator('[data-node-id="root"]').evaluate(el => ({ transform: el.parentElement.style.transform, width: el.style.width, height: el.style.height }))
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('infinity-explain', { detail: { nodeId: 'root', text: 'answer', x: 450, y: 240 } })))
+    const answer = page.locator('.explainer-card').filter({ has: page.locator('.card-title', { hasText: /^answer$/ }) })
+    await answer.waitFor()
+    await eventually(async () => !!stream)
+    const pending = await answer.evaluate(el => ({ transform: el.parentElement.style.transform, width: el.offsetWidth, height: el.offsetHeight }))
+    assert.deepEqual(pending, { transform: 'translate(500px, 120px)', width: 380, height: 240 })
+    await answer.evaluate(el => {
+      window.spatialSamples = []
+      const record = () => {
+        if (!el.isConnected) return
+        const m = new DOMMatrix(el.parentElement.style.transform)
+        window.spatialSamples.push({ x: m.e, y: m.f, width: parseFloat(el.style.width), height: parseFloat(el.style.height) })
+        window.spatialRecord = requestAnimationFrame(record)
+      }
+      record()
+    })
+    const send = content => stream.write('data: ' + JSON.stringify({ choices: [{ delta: { content }, finish_reason: null }] }) + '\n\n')
+    send('---WI'); send('DTH:wide---\n')
+    await eventually(async () => await answer.evaluate(el => el.offsetWidth === 520))
+    assert.ok(!await answer.innerText().then(text => text.includes('WIDTH')))
+    for (let i = 0; i < 4; i++) {
+      send('Paragraph with sufficient words to wrap into several natural lines at the selected width.\n\n'.repeat(5))
+      await page.waitForTimeout(150)
+    }
+    await page.waitForTimeout(1000)
+    const rect = await answer.evaluate(el => {
+      const m = new DOMMatrix(el.parentElement.style.transform), content = el.querySelector('.card-content')
+      return { x: m.e, y: m.f, width: el.offsetWidth, height: el.offsetHeight, overflow: content.scrollHeight - content.clientHeight }
+    })
+    assert.equal(rect.width, 520)
+    assert.ok(rect.y < 120, 'growth uses upper space while keeping the bottom against its existing neighbour')
+    assert.ok(rect.y + rect.height <= 360.1)
+    if (boxed) { assert.equal(rect.height, 460); assert.ok(rect.overflow > 100) }
+    else { assert.ok(rect.height > 460); assert.ok(rect.overflow <= 1) }
+    const beforeCompletion = await answer.evaluate(el => ({ transform: el.parentElement.style.transform, width: el.style.width, height: el.style.height }))
+    send('---TERMS---\n[]')
+    stream.write('data: ' + JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] }) + '\n\n'); stream.end()
+    await eventually(async () => await answer.locator('.card-content').getAttribute('aria-busy') === 'false')
+    await page.waitForTimeout(300)
+    assert.deepEqual(await answer.evaluate(el => ({ transform: el.parentElement.style.transform, width: el.style.width, height: el.style.height })), beforeCompletion,
+      'completion neither refits nor places the card again')
+    assert.deepEqual(await page.locator('[data-node-id="root"]').evaluate(el => ({ transform: el.parentElement.style.transform, width: el.style.width, height: el.style.height })), sourceRect)
+    const samples = await page.evaluate(() => { cancelAnimationFrame(window.spatialRecord); return window.spatialSamples })
+    for (let i = 0; i < samples.length; i++) {
+      const r = samples[i]
+      assert.ok(r.y + r.height <= 360.1, 'every intermediate rectangle respects the lower margin')
+      if (boxed) assert.ok(r.y >= -100.1 && r.x + r.width <= 1020.1)
+      if (i) {
+        assert.ok(Math.abs(r.y - samples[i - 1].y) <= 97, 'growth is frame-bounded')
+        assert.ok(r.y <= samples[i - 1].y + .1, 'growth does not oscillate vertically')
+      }
+    }
+    await page.waitForTimeout(600)
+    await page.reload()
+    await answer.waitFor()
+    await page.waitForTimeout(150)
+    assert.deepEqual(await answer.evaluate(el => ({ transform: el.parentElement.style.transform, width: el.style.width, height: el.style.height })), beforeCompletion, 'reloading retains the final rectangle without auto-fit')
+    assert.deepEqual(errors, [])
+  })
+})

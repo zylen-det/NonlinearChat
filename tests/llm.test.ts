@@ -218,3 +218,34 @@ test('xAI uses its native Responses API adapter', async t => {
   assert.deepEqual(await service.explain('test'), answer)
   assert.equal(url(), 'https://api.x.ai/v1/responses')
 })
+
+
+test('width metadata survives split stream chunks without appearing in card text', async t => {
+  const { service } = setup(t, ['---WI', 'DTH:wi', 'de---\n', '表格解釋', '\n---TERMS---\n["術語"]']
+    .map(text => chunk(text, null)).join('') + chunk(null, null, 'stop'))
+  const updates: string[] = []
+  const widths: (string | undefined)[] = []
+  assert.deepEqual(await service.explainStream('test', (text, metadata) => { updates.push(text); widths.push(metadata?.width) }), {
+    width: 'wide', explanation: '表格解釋', technical_terms: ['術語'],
+  })
+  assert.ok(updates.every(text => !text.includes('WIDTH') && !text.includes('---WI')))
+  assert.equal(widths[2], 'wide', 'width is available as soon as its header finishes, before body generation')
+  assert.equal(updates[2], '')
+})
+
+test('JSON width choices are parsed and unsupported sizes fall back safely', async t => {
+  const first = setup(t, chatResponse(JSON.stringify({ ...answer, width: 'compact' })), false)
+  assert.deepEqual(await first.service.explain('test'), { ...answer, width: 'compact' })
+  t.mock.restoreAll()
+  const second = setup(t, chatResponse(JSON.stringify({ ...answer, width: 'huge' })), false)
+  assert.deepEqual(await second.service.explain('test'), answer)
+})
+
+
+test('partial terms delimiters never enter the visible content during streaming', async t => {
+  const { service } = setup(t, ['---WIDTH:compact---\n正文', '\n---TE', 'RMS---\n[]'].map(text => chunk(text, null)).join('') + chunk(null, null, 'stop'))
+  const updates: string[] = []
+  const result = await service.explainStream('test', text => updates.push(text))
+  assert.deepEqual(updates, ['正文', '正文', '正文'])
+  assert.equal(result.width, 'compact')
+})

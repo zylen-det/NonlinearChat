@@ -35,7 +35,7 @@ export function writeBlock(board: CanvasSnapshot, block: BlockInput, requestId?:
   if (requestId !== undefined && existing?.requestId !== requestId) throw new Error('Stale requestId')
   if (existing?.requestId && existing.status !== 'ready' && requestId === undefined) throw new Error('Stale or missing requestId')
   if (existing && existing.parentId !== block.parentId) throw new Error('Cannot change a block parent')
-  return upsert(board, { ...block, ...(existing?.userTerms ? { userTerms: existing.userTerms } : {}),
+  return upsert(board, { ...block, width: block.width ?? existing?.width ?? 'standard', ...(existing?.userTerms ? { userTerms: existing.userTerms } : {}),
     ...(block.selection ?? existing?.selection ? { selection: block.selection ?? existing?.selection } : {}), status: 'ready', requestId: requestId ?? null, error: '' })
 }
 

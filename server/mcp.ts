@@ -10,7 +10,8 @@ const parentId = id.nullable()
 const title = z.string().trim().min(1).max(300)
 const annotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
 const selection = z.object({ text: z.string().min(1).max(40000), start: z.number().int().nonnegative(), end: z.number().int().nonnegative(), prefix: z.string().max(32), suffix: z.string().max(32) }).refine(s => s.end === s.start + s.text.length).optional()
-const blockSchema = z.object({ id, parentId, title: z.string().max(300), content: z.string().max(40000),
+const cardWidth = z.enum(['compact', 'standard', 'wide']).describe('Choose compact=280px for brief text, standard=380px for prose, wide=520px for tables or code. The UI incrementally fits the current rectangle within local free space, scrolling only when constrained.')
+const blockSchema = z.object({ id, parentId, width: cardWidth.optional(), title: z.string().max(300), content: z.string().max(40000),
   terms: z.array(z.string().max(200)).max(80), userTerms: z.array(z.string().max(200)).max(80).optional(),
   text: z.string().max(41000).optional(), status: z.enum(['pending', 'ready', 'error']),
   requestId: id.nullable(), error: z.string().max(500), selection })
@@ -22,7 +23,7 @@ const layoutSchema = z.object({
 })
 const canvasOutput = z.object({
   boardId, revision: z.number().int().nonnegative(),
-  blocks: z.array(z.object({ id, parentId, title: z.string(), content: z.string(), terms: z.array(z.string()),
+  blocks: z.array(z.object({ id, parentId, width: cardWidth.optional(), title: z.string(), content: z.string(), terms: z.array(z.string()),
     userTerms: z.array(z.string()).optional(), text: z.string().optional(),
     status: z.enum(['pending', 'ready', 'error']), requestId: id.nullable(), error: z.string(), selection })),
 })
@@ -48,7 +49,7 @@ export function createMcpServer(store: CanvasRepository, widgetHtml?: string, wi
   const ui = { resourceUri: widgetUri }
   const version = widgetUri.match(/canvas-([a-f0-9]+)\.html$/)?.[1] ?? ''
   const server = new (presentation.serverClass ?? McpServer)({ name: 'infinity-explainer', version }, {
-    instructions: presentation.instructions ?? 'Infinity Explainer arranges answers into connected text blocks. Use open_canvas once to start or when the user explicitly asks to reopen a canvas. For follow-ups, update the reserved block with write_block; do not call open_canvas to refresh or render the answer. Generate answers yourself using the current conversation and available tools, then write_block with the complete answer and terms that appear in it. For follow-up requests preserve the supplied boardId, id, parentId and requestId exactly. Do not call another language-model service. Keep any accompanying chat acknowledgement short; do not duplicate the full answer.',
+    instructions: (presentation.instructions ?? 'Infinity Explainer arranges answers into connected text blocks. Use open_canvas once to start or when the user explicitly asks to reopen a canvas. For follow-ups, update the reserved block with write_block; do not call open_canvas to refresh or render the answer. Generate answers yourself using the current conversation and available tools, then write_block with the complete answer and terms that appear in it. For follow-up requests preserve the supplied boardId, id, parentId and requestId exactly. Do not call another language-model service. Keep any accompanying chat acknowledgement short; do not duplicate the full answer.') + ' For each generated card choose width: compact (280px), standard (380px), or wide (520px). The UI incrementally resizes the current card within local free space without moving other cards or placing it again on completion.',
   })
 
   const resource = (uri: string) => ({
@@ -75,11 +76,11 @@ export function createMcpServer(store: CanvasRepository, widgetHtml?: string, wi
   server.registerTool('write_block', {
     title: 'Write an explanation block',
     description: 'Write your own generated answer into the canvas. Supply the complete content and clickable terms present in it. For a UI follow-up use its exact boardId, id, parentId and requestId. To rewrite a completed card, read_canvas to identify it, keep its id and parentId, and omit requestId: its earlier generation ID is not an editing credential. Never ask the user to supply an internal requestId. Use parentId:null for a root answer. Repeating the same ID updates that block without duplicating it. This is a data-only update to the already open canvas; do not call open_canvas after writing.',
-    inputSchema: z.object({ boardId, id, parentId, title: z.string().trim().max(300), content: z.string().max(40000),
+    inputSchema: z.object({ boardId, id, parentId, width: cardWidth.optional(), title: z.string().trim().max(300), content: z.string().max(40000),
       terms: z.array(z.string().min(1).max(200)).max(80), selection, requestId: id.optional() }),
     outputSchema: canvasOutput, annotations, _meta: { ui: { visibility: ['app', 'model'] } },
   }, async args => result(await store.write(args.boardId, {
-    id: args.id, parentId: args.parentId, title: args.title, content: args.content, selection: args.selection,
+    id: args.id, parentId: args.parentId, title: args.title, content: args.content, width: args.width, selection: args.selection,
     terms: [...new Set(args.terms)].filter(term => args.content.includes(term)),
   }, args.requestId)))
 

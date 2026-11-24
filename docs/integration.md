@@ -61,3 +61,24 @@ for its available area and falls back to the browser's safe-area insets.
 Set these inputs when the canvas container reports insets of its own.
 For split builds, load `src/canvas/cascade.css` from the canvas HTML entry
 so component styles take precedence over base resets, regardless of chunk order.
+
+
+## Incremental answer layout
+
+All generation adapters share the same width hints: `compact` (280px), `standard`
+(380px), and `wide` (520px). The progress callback accepts an optional second
+argument, `onProgress(fullText, { width })`, as soon as width metadata is known.
+The final result retains that width. Providers do not calculate dimensions or
+positions.
+
+Explain places a 380 × 240 pending card once with the sector search. The UI then
+measures rendered Markdown at candidate widths and adjusts that card's current
+rectangle within nearby free space, preserving a 40px margin and all other cards.
+Growth prefers down/right at the current origin, borrowing space above/left when
+blocked. Only insufficient local space constrains dimensions and enables native
+scrolling. Frame-bounded geometry changes avoid completion-time placement or
+camera fitting. A completed persisted rectangle is restored without resizing.
+Consumers supplying manual document updates should merge width and text into the
+existing node, retaining its geometry and `autoSize` state; a new ready card without
+saved geometry can set `autoSize: true, layoutPending: true` to request one local
+update. Manual resize sets `autoSize: false`.

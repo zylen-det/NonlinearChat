@@ -1,3 +1,6 @@
+import { placePendingCard } from '../canvas/spatialLayout';
+import { useIncrementalCardLayout } from '../canvas/useIncrementalCardLayout';
+import { nodeSize } from '../canvas/store';
 import { useCanvasLanguage } from '../i18n'
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { ArrowLeft, DotsVerticalMoreMenu, ExitLogout } from '@openai/apps-sdk-ui/components/Icon';
@@ -27,68 +30,6 @@ import { useReadingMode } from "../reading/context";
 
 function genId(): string {
   return createId();
-}
-
-/* ============================================================
-   SectorSearch — 碰撞避讓演算法
-   ============================================================ */
-
-function boundsCollide(
-  a: { minX: number; minY: number; maxX: number; maxY: number },
-  b: { minX: number; minY: number; maxX: number; maxY: number },
-  extraPadding = 0,
-) {
-  const PADDING = 40 + extraPadding;
-  return !(
-    a.maxX + PADDING < b.minX ||
-    a.minX - PADDING > b.maxX ||
-    a.maxY + PADDING < b.minY ||
-    a.minY - PADDING > b.maxY
-  );
-}
-
-function findPosition(
-  centerX: number,
-  centerY: number,
-  baseAngle: number,
-  checkCollision: (cx: number, cy: number) => boolean,
-  initialRadius = 0,
-  sourceBounds?: { minX: number; minY: number; maxX: number; maxY: number },
-): { x: number; y: number } | null {
-  let radius = initialRadius || 140;
-  let searchStep = 0;
-  const maxAttempts = 1000;
-  const sweepRange = Math.PI * 0.8;
-  const radiusStep = 4;
-  const angleSpeed = 0.15;
-
-  for (let attempts = 0; attempts < maxAttempts; attempts++) {
-    const angleOffset = Math.sin(searchStep * 2) * (sweepRange / 2);
-    const currentAngle = baseAngle + angleOffset;
-
-    for (let r = radius; r < radius + 500; r += radiusStep) {
-      const cx = centerX + Math.cos(currentAngle) * r;
-      const cy = centerY + Math.sin(currentAngle) * r;
-
-      if (sourceBounds) {
-        const testBounds = {
-          minX: cx - 180,
-          minY: cy - 120,
-          maxX: cx + 180,
-          maxY: cy + 120,
-        };
-        if (boundsCollide(testBounds, sourceBounds, 0)) continue;
-      }
-
-      if (!checkCollision(cx, cy)) {
-        return { x: cx, y: cy };
-      }
-    }
-
-    radius += radiusStep;
-    searchStep += angleSpeed;
-  }
-  return null;
 }
 
 function ExplainerNode({
@@ -133,6 +74,8 @@ function ExplainerNode({
       abortRef.current?.abort();
     };
   }, []);
+
+  useIncrementalCardLayout(id, data, containerRef, contentRef);
 
   // 目前節點的所有可點擊詞彙
   const allTerms = useMemo(
@@ -227,46 +170,9 @@ function ExplainerNode({
       });
       const baseAngle = Math.atan2(flowPos.y - centerY, flowPos.x - centerX);
 
-      // SectorSearch
-      const W = 360,
-        H = 240;
-
-      const checkCollision = (cx: number, cy: number) => {
-        const testBounds = {
-          minX: cx - W / 2,
-          minY: cy - H / 2,
-          maxX: cx + W / 2,
-          maxY: cy + H / 2,
-        };
-        for (const n of canvas.getNodes()) {
-          if (n.type === "explainer" && n.id !== id) {
-            // Use the persisted card dimensions
-            const nW = n.width ?? n.measured?.width ?? 360;
-            const nH = n.height ?? n.measured?.height ?? 240;
-            const b = {
-              minX: n.position.x,
-              minY: n.position.y,
-              maxX: n.position.x + nW,
-              maxY: n.position.y + nH,
-            };
-            if (boundsCollide(testBounds, b)) return true;
-          }
-        }
-        return false;
-      };
-
-      const initialRadius = Math.max(sourceW, sourceH) / 2 + 50;
-      const pos = findPosition(
-        centerX,
-        centerY,
-        baseAngle,
-        checkCollision,
-        initialRadius,
-        srcBounds,
-      );
-
-      const newX = pos ? pos.x - W / 2 : centerX + 150;
-      const newY = pos ? pos.y - H / 2 : centerY + 100;
+      const obstacles = currentNodes.filter(n => !n.hidden).map(n => ({ ...n.position, ...nodeSize(n) }));
+      const pending = placePendingCard({ ...srcPos, width: sourceW, height: sourceH }, baseAngle, obstacles);
+      const { x: newX, y: newY, width: W, height: H } = pending;
 
       // 建立新節點
       const newId = genId();
@@ -289,6 +195,8 @@ function ExplainerNode({
           height: H,
           data: {
             parentId: id,
+            autoSize: true,
+            layoutPending: true,
             text: header,
             terms: [] as string[],
             userTerms: [] as string[],
@@ -330,12 +238,12 @@ function ExplainerNode({
       try {
         const result = await explainStream(
           term,
-          (fullText) => {
+          (fullText, metadata) => {
             if (abort.signal.aborted || manualResults) return;
             canvas.setNodes((nds) =>
               nds.map((n) =>
                 n.id === targetId
-                  ? { ...n, data: { ...n.data, text: header + fullText } }
+                  ? { ...n, data: { ...n.data, text: header + fullText, ...(metadata?.width ? { width: metadata.width } : {}) } }
                   : n,
               ),
             );
@@ -354,6 +262,7 @@ function ExplainerNode({
                   data: {
                     ...n.data,
                     text: header + result.explanation,
+                    width: result.width ?? 'standard',
                     terms: result.technical_terms,
                     status: "idle",
                   },
@@ -399,7 +308,7 @@ function ExplainerNode({
     canvas.setNodes((nds) =>
       nds.map((n) =>
         n.id === id
-          ? { ...n, data: { ...n.data, status: "loading", errorMessage: "" } }
+          ? { ...n, data: { ...n.data, status: "loading", errorMessage: "", autoSize: true, layoutPending: true } }
           : n,
       ),
     );
@@ -412,12 +321,12 @@ function ExplainerNode({
     try {
       const result = await explainStream(
         term,
-        (fullText) => {
+        (fullText, metadata) => {
           if (abort.signal.aborted || manualResults) return;
           canvas.setNodes((nds) =>
             nds.map((n) =>
               n.id === id
-                ? { ...n, data: { ...n.data, text: header + fullText } }
+                ? { ...n, data: { ...n.data, text: header + fullText, ...(metadata?.width ? { width: metadata.width } : {}) } }
                 : n,
             ),
           );
@@ -436,6 +345,7 @@ function ExplainerNode({
                 data: {
                   ...n.data,
                   text: header + result.explanation,
+                  width: result.width ?? 'standard',
                   status: "idle",
                   terms: result.technical_terms,
                 },
@@ -562,8 +472,8 @@ function ExplainerNode({
          pointerEvents: "all",
          boxSizing: "border-box",
          position: "relative",
-         width: width,
-         height: height,
+         width,
+         height,
        }}
      >
       <CardSurface />
@@ -572,6 +482,7 @@ function ExplainerNode({
         onCopy={() => navigator.clipboard.writeText(data.text)} onDuplicate={duplicateCard} onDelete={deleteCard} />}
       <CardActions id={id}><div role="group" aria-label={t("Card actions")} className={`card-actions nodrag nopan${reading.activeId ? " reading-card-actions" : ""}`} onPointerDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
         <button disabled={isLoading} title={editing ? t("Save (Ctrl/⌘ Enter)") : t("Edit card (E)")} aria-label={editing ? t("Save card") : t("Edit card")} aria-keyshortcuts={editing ? "Control+Enter Meta+Enter" : "E"} onClick={() => { if (editing) void handleSaveEdit(); else { setEditText(data.text); setEditing(true); } }}>{editing ? <><span aria-hidden="true">✓</span><span>{t("Save")}</span></> : <><kbd aria-hidden="true">E</kbd><span>{t("Edit")}</span></>}</button>
+        {isLoading && body.trim() && behavior.onCancel && <button onClick={() => { void behavior.onCancel!(id).catch(error => canvas.updateNodeData(id, { status: 'error', errorMessage: error.message })); }}>{t("Stop waiting")}</button>}
         {editing && <button aria-label={t("Cancel editing")} title={t("Cancel (Escape)")} onClick={handleCancelEdit}>×</button>}
         <button className="card-mode-action" title={t("Read card (R)")} aria-label={t("Read card")} aria-keyshortcuts="R" onClick={() => setFocused(true)}><kbd aria-hidden="true">R</kbd><span>{t("Read")}</span></button>
         <button className="card-mode-action" title={t("在畫布中縮放 (Z)")} aria-label={t("Zoom card")} aria-keyshortcuts="Z" onClick={() => reading.enter(id)}><kbd aria-hidden="true">Z</kbd><span>{t("Zoom")}</span></button>
@@ -581,16 +492,16 @@ function ExplainerNode({
 
 
       <div
-        className={`card-content${isLoading ? " is-loading" : ""}`}
+        className={`card-content${isLoading && !body.trim() ? " is-loading" : ""}`}
         aria-busy={isLoading}
         ref={contentRef}
         data-node-root={id}
         style={{
           position: "relative",
-          width: "100%",
-          height: "100%",
+          width: data.autoSize ? "calc(100% - 10px)" : "100%",
+          height: data.autoSize ? "calc(100% - 10px)" : "100%",
           overflow: "auto",
-          margin: !isLoading && (data.text.trim() || editing) ? "5px" : 0,
+          margin: data.autoSize || (!isLoading && (data.text.trim() || editing)) ? "5px" : 0,
         }}
       >
         {editing && !reading.activeId ? (
@@ -637,7 +548,7 @@ function ExplainerNode({
             )}
 
             {title && <h2 className="card-title">{title}</h2>}
-            {isLoading && (
+            {isLoading && !body.trim() && (
               <div className="card-loading-status" role="status">
                 <span className="loading-spinner" aria-hidden="true" />
                 <span>{t("Preparing explanation…")}</span>
@@ -650,7 +561,7 @@ function ExplainerNode({
             )}
             {!data.text.trim() && !isLoading && <button className="empty-card-hint nodrag nopan" onPointerDown={e => e.stopPropagation()} onClick={() => { setEditText(''); setEditing(true); }}>{t("Paste or edit")}</button>}
             {body.trim() && <div className="card-explanation nodrag nopan" onPointerDown={e => e.stopPropagation()}><MarkdownContent text={body} /></div>}
-            {isLoading && behavior.onCancel && (
+            {isLoading && !body.trim() && behavior.onCancel && (
               <div className="card-loading-footer nodrag nopan" onPointerDown={e => e.stopPropagation()}>
                 <button className="card-stop-waiting" onClick={() => {
                   void behavior.onCancel!(id).catch(error => {

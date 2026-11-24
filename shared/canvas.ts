@@ -1,3 +1,4 @@
+import { isCardWidth, type CardWidth } from './card-size.ts'
 import type { SelectionAnchor } from '../src/core/selectionAnchor'
 import type { CanvasLayout } from './layout'
 import { isCanvasLayout } from './layout.ts'
@@ -6,6 +7,7 @@ export interface CanvasBlock {
   id: string
   parentId: string | null
   selection?: SelectionAnchor
+  width?: CardWidth
   title: string
   content: string
   terms: string[]
@@ -41,7 +43,7 @@ export function isCanvasSnapshot(value: unknown): value is CanvasSnapshot {
       (b.text === undefined || typeof b.text === 'string') &&
       (b.userTerms === undefined || (Array.isArray(b.userTerms) && b.userTerms.every((term: unknown) => typeof term === 'string'))) &&
       (b.selection === undefined || (b.selection && typeof b.selection === 'object' && typeof b.selection.text === 'string' && b.selection.text.length > 0 && Number.isSafeInteger(b.selection.start) && b.selection.start >= 0 && b.selection.end === b.selection.start + b.selection.text.length && typeof b.selection.prefix === 'string' && typeof b.selection.suffix === 'string')) &&
-      typeof b.content === 'string' && Array.isArray(b.terms) && b.terms.every((t: unknown) => typeof t === 'string') &&
+      (b.width === undefined || isCardWidth(b.width)) && typeof b.content === 'string' && Array.isArray(b.terms) && b.terms.every((t: unknown) => typeof t === 'string') &&
       ['pending', 'ready', 'error'].includes(b.status) &&
       (b.requestId === null || typeof b.requestId === 'string') && typeof b.error === 'string')
 }

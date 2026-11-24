@@ -1,7 +1,7 @@
 import type { CanvasBlock, CanvasSnapshot } from '../shared/canvas.ts'
 import type { CanvasLayout } from '../shared/layout.ts'
 
-export type BlockInput = Pick<CanvasBlock, 'id' | 'parentId' | 'title' | 'content' | 'terms' | 'selection'>
+export type BlockInput = Pick<CanvasBlock, 'id' | 'parentId' | 'title' | 'content' | 'terms' | 'selection' | 'width'>
 type Awaitable<T> = T | Promise<T>
 
 /** The same MCP tools support local files and hosted, asynchronous storage. */

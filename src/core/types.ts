@@ -1,3 +1,4 @@
+import type { CardWidth } from '../../shared/card-size'
 import type { SelectionAnchor } from './selectionAnchor'
 import type { LLMProvider } from './llmProviders'
 /* ===== Data Types ===== */
@@ -9,6 +10,7 @@ export interface TextSegment {
 }
 
 export interface ExplanationResult {
+  width?: CardWidth
   explanation: string
   technical_terms: string[]
 }
@@ -25,6 +27,9 @@ export interface LLMConfig {
 /* ===== Canvas card and connection data ===== */
 
 export interface ExplainerNodeData {
+  width?: CardWidth
+  autoSize?: boolean
+  layoutPending?: boolean
   parentId?: string | null
   text: string
   terms: string[]
@@ -68,12 +73,12 @@ export interface ILLMService {
   /** 非串流：回傳完整解釋 + 技術名詞列表 */
   explain(term: string, context?: string): Promise<ExplanationResult>
   /**
-   * 串流：onProgress(fullText) 在每個 token 抵達時回呼，
+   * 串流：onProgress(fullText, metadata) 在每個 token 抵達時回呼；寬度一經解析即傳入 metadata，
    * Promise resolve 時回傳完整 ExplanationResult（含 technical_terms）。
    */
   explainStream(
     term: string,
-    onProgress: (fullText: string) => void,
+    onProgress: (fullText: string, metadata?: Pick<ExplanationResult, 'width'>) => void,
     signal?: AbortSignal,
     context?: string,
     target?: import('../../shared/canvas').ExplanationTarget,

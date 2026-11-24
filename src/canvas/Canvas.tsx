@@ -310,7 +310,7 @@ export function NodeResizer({ minWidth, minHeight, isVisible }: { minWidth: numb
         const dx = (event.x - start.x) / store.getZoom(), dy = (event.y - start.y) / store.getZoom()
         const width = horizontal ? Math.max(minWidth, size.width + (left ? -dx : dx)) : size.width
         const height = vertical ? Math.max(minHeight, size.height + (top ? -dy : dy)) : size.height
-        store.setNodes(nodes => nodes.map(n => n.id === id ? { ...n, width, height,
+        store.setNodes(nodes => nodes.map(n => n.id === id ? { ...n, width, height, data: { ...n.data, autoSize: false },
           position: { x: node.position.x + (left ? size.width - width : 0), y: node.position.y + (top ? size.height - height : 0) } } : n))
       }).on('end', () => { start = null })
     function rootElement() { return ref.current!.closest<HTMLElement>('.canvas')! }

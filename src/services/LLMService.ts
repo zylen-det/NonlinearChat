@@ -1,3 +1,4 @@
+import { isCardWidth } from '../../shared/card-size.ts'
 import { generateText, streamText } from 'ai'
 import type { ILLMService, LLMConfig, ExplanationResult } from '../core/types'
 import { isLLMProvider } from '../core/llmProviders.ts'
@@ -50,11 +51,12 @@ function buildJSONPrompt(term: string, context?: string): string {
 
 請嚴格以 JSON 格式回覆，格式如下：
 {
+  "width": "compact | standard | wide",
   "explanation": "繁體中文解釋文字",
   "technical_terms": ["名詞1", "名詞2"]
 }
 
-只回覆 JSON，不要包含其他文字。`
+width 選 compact（280px，簡短定義）、standard（380px，一般段落）或 wide（520px，表格或程式碼）。高度自動符合內容。只回覆 JSON，不要包含其他文字。`
 }
 
 /* ── 串流 prompt：先輸出解釋文字，再用分隔線標記 technical_terms ── */
@@ -63,11 +65,13 @@ function buildStreamPrompt(term: string, context?: string): string {
   const ctx = context ? `（上下文：${context}）` : ''
   return `你是一個技術解釋助手。請用繁體中文、淺顯易懂的方式解釋「${term}」${ctx}。
 
-先直接輸出解釋文字（純文字、不要 JSON）。
+第一行先輸出 ---WIDTH:compact---、---WIDTH:standard--- 或 ---WIDTH:wide---，分別代表 280px（簡短定義）、380px（一般段落）、520px（表格或程式碼）。高度自動符合內容。
+然後直接輸出解釋文字（純文字、不要 JSON）。
 解釋完畢後換行，然後輸出「---TERMS---」，
 再下一行輸出一個 JSON 陣列，列出你解釋中出現的關鍵技術名詞。
 
 輸出格式：
+---WIDTH:standard---
 ...解釋文字...
 ---TERMS---
 ["名詞1", "名詞2"]`
@@ -82,10 +86,16 @@ function buildStreamPrompt(term: string, context?: string): string {
  * 2. 純文字 + ---TERMS--- + JSON 陣列（串流新格式）
  */
 function parseResult(raw: string): ExplanationResult {
+  const header = raw.match(/^---WIDTH:(compact|standard|wide)---\s*/)
+  const width = header?.[1]
+  if (header) raw = raw.slice(header[0].length)
+  const size = isCardWidth(width) ? { width } : {}
+
   // 先嘗試當完整 JSON 解析（非串流）
   const jsonObj = tryParseJSONObject(raw)
   if (jsonObj && typeof jsonObj.explanation === 'string') {
     return {
+      ...(isCardWidth(jsonObj.width) ? { width: jsonObj.width } : {}),
       explanation: jsonObj.explanation,
       technical_terms: Array.isArray(jsonObj.technical_terms)
         ? jsonObj.technical_terms.filter((t: unknown) => typeof t === 'string')
@@ -100,11 +110,11 @@ function parseResult(raw: string): ExplanationResult {
     const explanation = raw.slice(0, markerIdx).trim()
     const termsPart = raw.slice(markerIdx + marker.length).trim()
     const terms = tryParseJSONArray(termsPart)
-    return { explanation, technical_terms: terms }
+    return { ...size, explanation, technical_terms: terms }
   }
 
   // Fallback：整段當解釋，從文字中 heuristic 提取 terms
-  return { explanation: raw.trim(), technical_terms: extractTerms(raw) }
+  return { ...size, explanation: raw.trim(), technical_terms: extractTerms(raw) }
 }
 
 /**
@@ -112,9 +122,15 @@ function parseResult(raw: string): ExplanationResult {
  * 回傳 accumulated 中在 ---TERMS--- 之前的部分
  */
 function extractDisplayText(raw: string): string {
+  if ('---WIDTH:'.startsWith(raw) || (raw.startsWith('---WIDTH:') && !raw.includes('---', 9))) return ''
+  raw = raw.replace(/^---WIDTH:(compact|standard|wide)---\s*/, '')
   const marker = '---TERMS---'
   const idx = raw.indexOf(marker)
-  return idx !== -1 ? raw.slice(0, idx) : raw
+  if (idx !== -1) return raw.slice(0, idx)
+  for (let length = marker.length - 1; length > 0; length--) {
+    if (raw.endsWith(marker.slice(0, length))) return raw.slice(0, -length)
+  }
+  return raw
 }
 
 function tryParseJSONObject(text: string): Record<string, unknown> | null {
@@ -233,7 +249,7 @@ export class LLMService implements ILLMService {
   /** 串流：先顯示解釋文字，串流結束後解析 technical_terms */
   async explainStream(
     term: string,
-    onProgress: (fullText: string) => void,
+    onProgress: (fullText: string, metadata?: Pick<ExplanationResult, 'width'>) => void,
     signal?: AbortSignal,
     context?: string,
   ): Promise<ExplanationResult> {
@@ -262,7 +278,8 @@ export class LLMService implements ILLMService {
       if (part.type === 'abort') throw new DOMException('生成已取消', 'AbortError')
       if (part.type === 'text-delta') {
         accumulated += part.text
-        onProgress(extractDisplayText(accumulated))
+        const width = accumulated.match(/^---WIDTH:(compact|standard|wide)---/)?.[1]
+        onProgress(extractDisplayText(accumulated).trimEnd(), isCardWidth(width) ? { width } : undefined)
       }
       if (part.type === 'finish') finishReason = part.finishReason
     }
