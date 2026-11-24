@@ -160,7 +160,20 @@ export function Canvas(props: CanvasProps) {
     return () => document.removeEventListener('keydown', keydown)
   }, [store])
 
-  return <div ref={root} className="canvas" onContextMenu={event => {
+  // Selection marks live in the viewport portal, outside their source card.
+  // Resolve them first so hovering a mark emphasizes only its own edge.
+  const updateHover = (target: EventTarget | null) => {
+    const element = target instanceof Element && root.current?.contains(target) ? target : null
+    const hoveredEdgeId = element?.closest('[data-selection-edge-id]')?.getAttribute('data-selection-edge-id') ?? null
+    const hoveredNodeId = hoveredEdgeId === null ? element?.closest('.canvas__node')?.getAttribute('data-id') ?? null : null
+    const current = store.getState()
+    if (current.hoveredNodeId !== hoveredNodeId || current.hoveredEdgeId !== hoveredEdgeId) store.update({ hoveredNodeId, hoveredEdgeId })
+  }
+
+  return <div ref={root} className="canvas"
+    onPointerOver={event => updateHover(event.target)}
+    onPointerOut={event => updateHover(event.relatedTarget)}
+    onPointerLeave={() => updateHover(null)} onContextMenu={event => {
     if (!(event.target as Element).closest('.canvas__node')) props.onPaneContextMenu(event)
   }} onClick={event => {
     if (event.shiftKey || (event.target as Element).closest('.canvas__node, .canvas__edge')) return

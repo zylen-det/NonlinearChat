@@ -41,6 +41,59 @@ async function chooseTheme(page, theme) {
   await settings.getByRole('button', { name: 'Back to canvas', exact: true }).click()
 }
 
+test('connections dim at rest and emphasize only the hovered card or selection relationships', async t => {
+  const base = await startVite(t)
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined) })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 1900, height: 1000 } })
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.addInitScript(() => {
+    const node = (id, title, x, y, body, parentId = null) => ({ id, type: 'explainer', position: { x, y }, width: 300, height: 220,
+      data: { text: `【${title}】\n\n${body}`, terms: [], userTerms: [], parentId, status: 'idle', w: 300, h: 220 } })
+    const edge = (source, target) => ({ id: `${source}-${target}`, source, target, type: 'animatedEdge' })
+    localStorage.setItem('infinity-explainer-canvas', JSON.stringify({ format: 'infinity-explainer-rf',
+      nodes: [node('root', 'Root', 40, 120, '**Middle** and **Sibling**'),
+        node('middle', 'Middle', 480, 120, '**Alpha** and **Beta**', 'root'),
+        node('sibling', 'Sibling', 480, 580, 'Other branch.', 'root'),
+        node('alpha', 'Alpha', 920, 120, '**Grandchild**', 'middle'),
+        node('beta', 'Beta', 920, 580, 'Leaf.', 'middle'),
+        node('grandchild', 'Grandchild', 1360, 120, 'Descendant.', 'alpha')],
+      edges: [edge('root', 'middle'), edge('root', 'sibling'), edge('middle', 'alpha'), edge('middle', 'beta'), edge('alpha', 'grandchild')],
+      viewport: { x: 0, y: 0, zoom: 1 } }))
+  })
+  await page.goto(base)
+  await eventually(async () => await page.locator('.selection-connection').count() === 5)
+  await page.getByRole('button', { name: 'Dismiss guide', exact: true }).click()
+  const emphasized = async () => page.locator('.selection-connection').evaluateAll(paths => paths
+    .filter(path => getComputedStyle(path).opacity === '1')
+    .map(path => path.parentElement.dataset.id).sort())
+  const expectEdges = async ids => eventually(async () => JSON.stringify(await emphasized()) === JSON.stringify([...ids].sort()))
+  const middle = page.locator('[data-node-id="middle"]')
+  await page.mouse.move(1800, 850)
+  await expectEdges([])
+  const mutedStroke = await page.locator('.selection-connection').first().evaluate(el => getComputedStyle(el).stroke)
+  // Card padding avoids the selection marks that sit above its text.
+  await middle.hover({ position: { x: 12, y: 160 } })
+  await expectEdges(['root-middle', 'middle-alpha', 'middle-beta'])
+  const activeLine = page.locator('.canvas__edge[data-id="middle-alpha"] path')
+  assert.notEqual(await activeLine.evaluate(el => getComputedStyle(el).stroke), mutedStroke)
+  assert.equal(await activeLine.evaluate(el => getComputedStyle(el).strokeWidth), '1.4px')
+  await page.locator('.selection-mark[data-selection-target="alpha"]').first().hover()
+  await expectEdges(['middle-alpha'])
+  await page.locator('.selection-mark[data-selection-target="beta"]').first().hover()
+  await expectEdges(['middle-beta'])
+  await middle.hover({ position: { x: 12, y: 160 } })
+  await expectEdges(['root-middle', 'middle-alpha', 'middle-beta'])
+  await page.locator('[data-node-id="beta"]').hover({ position: { x: 12, y: 160 } })
+  await expectEdges(['middle-beta'])
+  await page.locator('[data-node-id="root"]').hover({ position: { x: 12, y: 160 } })
+  await expectEdges(['root-middle', 'root-sibling'])
+  await page.mouse.move(1800, 850)
+  await expectEdges([])
+  assert.deepEqual(errors, [])
+})
+
 test('Read mode highlights saved selections and opens child cards with one click or keyboard action', async t => {
   const base = await startVite(t)
   const browser = await chromium.launch({ headless: true, executablePath: '/usr/bin/chromium' })
@@ -1093,6 +1146,7 @@ test('standalone language follows the browser, persists independently and preser
   await page.getByRole('textbox', { name: '卡片 Markdown 編輯器' }).waitFor()
   assert.deepEqual(errors, [])
 })
+
 
 test('generated cards incrementally resolve tier width and natural content height', async t => {
   const base = await startVite(t)

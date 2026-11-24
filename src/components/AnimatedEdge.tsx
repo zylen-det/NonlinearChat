@@ -25,11 +25,11 @@ function boundary(box: Box, toward: Point): Point {
   return { x: Math.max(box.x + 20, Math.min(box.x + box.width - 20, cx + dx * Math.abs((y - cy) / (dy || 1)))), y }
 }
 
-function SelectionMark({ rect, geometry, target, text }: { rect: Box; geometry: Geometry; target: string; text: string }) {
+function SelectionMark({ rect, geometry, edgeId, target, text }: { rect: Box; geometry: Geometry; edgeId: string; target: string; text: string }) {
   const { t } = useCanvasLanguage()
   const flow = useCanvas()
   const reading = useReadingMode()
-  return <button className="selection-mark nodrag nopan" data-selection-target={target}
+  return <button className="selection-mark nodrag nopan" data-selection-target={target} data-selection-edge-id={edgeId}
     aria-label={t("Jump to child card for “{text}”", { text })} title={t("Jump to child card for “{text}”", { text })}
     style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
     onPointerEnter={() => reading.hover(target)} onPointerLeave={() => reading.hover(null)}
@@ -46,10 +46,14 @@ function SelectionMark({ rect, geometry, target, text }: { rect: Box; geometry: 
 }
 
 function AnimatedEdge(props: Record<string, unknown>) {
+  const id = props.id as string
   const source = props.source as string, target = props.target as string
   const data = props.data as AnimatedEdgeData | undefined
   const sourceNode = useInternalNode(source), targetNode = useInternalNode(target)
   const transform = useStore(state => state.transform)
+  const emphasized = useStore(state => state.hoveredEdgeId !== null
+    ? state.hoveredEdgeId === id
+    : state.hoveredNodeId === source || state.hoveredNodeId === target)
   const flow = useCanvas()
   const reading = useReadingMode()
   const [geometry, setGeometry] = useState<Geometry | null>(null)
@@ -136,14 +140,14 @@ function AnimatedEdge(props: Record<string, unknown>) {
   const pathD = `M ${start.x} ${start.y} C ${start.x + dx / 2} ${start.y}, ${start.x + dx / 2} ${end.y}, ${end.x} ${end.y}`
   const readingVisible = !reading.activeId || reading.hoveredTarget === target
   return <>
-    <path ref={path} className={`selection-connection${reading.activeId ? " reading-connection" : ""}`}
-      style={{ opacity: readingVisible ? 1 : 0 }}
+    <path ref={path} className={`selection-connection${reading.activeId ? " reading-connection" : ""}${emphasized || reading.activeId ? " is-emphasized" : ""}`}
+      style={reading.activeId ? { opacity: readingVisible ? 1 : 0 } : undefined}
       onPointerEnter={() => reading.hover(target)} onPointerLeave={() => reading.hover(null)}
       onClick={() => { if (reading.activeId) reading.enter(reading.activeId === target ? source : target) }} data-selection-connected={!geometry.detached} d={pathD}
       pathLength={1} fill="none" stroke="var(--secondary)" strokeWidth={1.4} strokeLinecap="round"
       strokeDasharray={geometry.detached ? '0.025 0.025' : '1 0'} />
     <ViewportPortal><div className="selection-mark-layer">
-      {geometry.rects.map((rect, index) => <SelectionMark key={index} rect={rect} geometry={geometry} target={target} text={data?.selection?.text ?? String(targetNode?.data.text ?? '').match(/^【(.+?)】/)?.[1] ?? ''} />)}
+      {geometry.rects.map((rect, index) => <SelectionMark key={index} rect={rect} geometry={geometry} edgeId={id} target={target} text={data?.selection?.text ?? String(targetNode?.data.text ?? '').match(/^【(.+?)】/)?.[1] ?? ''} />)}
     </div></ViewportPortal>
   </>
 }

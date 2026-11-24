@@ -27,6 +27,8 @@ export interface CanvasState {
   transform: [number, number, number]
   width: number
   height: number
+  hoveredNodeId: string | null
+  hoveredEdgeId: string | null
 }
 export type ViewOptions = { duration?: number; interpolate?: 'linear' | 'smooth' }
 export type FitOptions = ViewOptions & { nodes?: { id: string }[]; padding?: number; minZoom?: number; maxZoom?: number }
@@ -39,7 +41,7 @@ export const nodeSize = (node: Node) => ({
 
 /** Presentation state belongs to the app; D3 only supplies gesture input. */
 export function createCanvasStore() {
-  let state: CanvasState = { nodes: [], edges: [], transform: [0, 0, 1], width: 0, height: 0 }
+  let state: CanvasState = { nodes: [], edges: [], transform: [0, 0, 1], width: 0, height: 0, hoveredNodeId: null, hoveredEdgeId: null }
   const listeners = new Set<(next: CanvasState, previous: CanvasState) => void>()
   let surface: HTMLElement | null = null
   let moveCamera: ((viewport: Viewport, options?: ViewOptions) => Promise<boolean>) | null = null

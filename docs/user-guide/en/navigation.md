@@ -27,3 +27,5 @@ Use the zoom-mode control in the canvas toolbar, choose **Zoom card**, or press 
 ## Show connections and controls
 
 Use **Show connections** to show or hide the lines between cards. Connections are hidden during zoom mode. Collapse the controls when you want more space, then expand them to reach the zoom and add-card actions.
+
+Connections are gray when the pointer is away from cards. Hover a card to emphasize its connections to its parent and all direct children. Hover a highlighted passage to emphasize only that passage's connection. Moving the pointer away returns the lines to gray.

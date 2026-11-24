@@ -9,8 +9,16 @@ const boardId = z.string().uuid()
 const parentId = id.nullable()
 const title = z.string().trim().min(1).max(300)
 const annotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
-const selection = z.object({ text: z.string().min(1).max(40000), start: z.number().int().nonnegative(), end: z.number().int().nonnegative(), prefix: z.string().max(32), suffix: z.string().max(32) }).refine(s => s.end === s.start + s.text.length).optional()
-const cardWidth = z.enum(['compact', 'standard', 'wide']).describe('Choose compact=280px for brief text, standard=380px for prose, wide=520px for tables or code. The UI incrementally fits the current rectangle within local free space, scrolling only when constrained.')
+const selection = z.object({
+  text: z.string().min(1).max(40000).describe('Exact visible text in the parent card to link from. Any meaningful phrase, heading, chapter label, question or term; need not be in terms or match the child title.'),
+  start: z.number().int().nonnegative().describe('Zero-based UTF-16 offset in the parent card rendered body text (Markdown syntax excluded; include any displayed title in that body). Text/context matching recovers approximate offsets.'),
+  end: z.number().int().nonnegative().describe('Exclusive end offset; must equal start + text.length in UTF-16 code units.'),
+  prefix: z.string().max(32).describe('Up to 32 visible characters immediately before the chosen occurrence; use empty string if unavailable.'),
+  suffix: z.string().max(32).describe('Up to 32 visible characters immediately after the chosen occurrence; use empty string if unavailable.'),
+}).refine(s => s.end === s.start + s.text.length).optional().describe('Optional source-text anchor stored on the child card. Clicking the marked parent text navigates to this child. Choose anchors freely to suit the explanation; preserve supplied UI anchors exactly.')
+
+export const canvasEditingInstructions = 'Act on canvas requests using tools, including creating linked cards and deleting cards; do not only describe the steps in chat. Use write_block with a new id, the source card as parentId, and selection to link any source phrase to a new child card. Choose text anchors and card structure freely for definitions, chapter navigation, outlines, examples, comparisons or other useful relationships; anchors are not restricted to terms or UI-selected text. Choose width for each generated card: compact (280px), standard (380px), or wide (520px). The UI grows the current rectangle incrementally within local free space, without moving other cards or rerunning placement on completion. Write the parent before its children. Read the canvas when existing IDs or source text are unknown. Use delete_blocks for requested card deletion or connection removal. Preserve unrelated cards, and do not reopen the canvas after data-only edits.'
+const cardWidth = z.enum(['compact', 'standard', 'wide']).describe('Choose before layout: compact=280px for brief text, standard=380px for prose, wide=520px for tables or code. The UI incrementally fits content within local free space, scrolling only when constrained.')
 const blockSchema = z.object({ id, parentId, width: cardWidth.optional(), title: z.string().max(300), content: z.string().max(40000),
   terms: z.array(z.string().max(200)).max(80), userTerms: z.array(z.string().max(200)).max(80).optional(),
   text: z.string().max(41000).optional(), status: z.enum(['pending', 'ready', 'error']),
@@ -49,7 +57,7 @@ export function createMcpServer(store: CanvasRepository, widgetHtml?: string, wi
   const ui = { resourceUri: widgetUri }
   const version = widgetUri.match(/canvas-([a-f0-9]+)\.html$/)?.[1] ?? ''
   const server = new (presentation.serverClass ?? McpServer)({ name: 'infinity-explainer', version }, {
-    instructions: (presentation.instructions ?? 'Infinity Explainer arranges answers into connected text blocks. Use open_canvas once to start or when the user explicitly asks to reopen a canvas. For follow-ups, update the reserved block with write_block; do not call open_canvas to refresh or render the answer. Generate answers yourself using the current conversation and available tools, then write_block with the complete answer and terms that appear in it. For follow-up requests preserve the supplied boardId, id, parentId and requestId exactly. Do not call another language-model service. Keep any accompanying chat acknowledgement short; do not duplicate the full answer.') + ' For each generated card choose width: compact (280px), standard (380px), or wide (520px). The UI incrementally resizes the current card within local free space without moving other cards or placing it again on completion.',
+    instructions: (presentation.instructions ?? 'Infinity Explainer arranges answers into connected text blocks. Use open_canvas once to start or when the user explicitly asks to reopen a canvas. For follow-ups, update the reserved block with write_block; do not call open_canvas to refresh or render the answer. Generate answers yourself using the current conversation and available tools, then write_block with the complete answer and terms that appear in it. For follow-up requests preserve the supplied boardId, id, parentId and requestId exactly. Do not call another language-model service. Keep any accompanying chat acknowledgement short; do not duplicate the full answer.') + ' ' + canvasEditingInstructions,
   })
 
   const resource = (uri: string) => ({
@@ -75,17 +83,17 @@ export function createMcpServer(store: CanvasRepository, widgetHtml?: string, wi
 
   server.registerTool('write_block', {
     title: 'Write an explanation block',
-    description: 'Write your own generated answer into the canvas. Supply the complete content and clickable terms present in it. For a UI follow-up use its exact boardId, id, parentId and requestId. To rewrite a completed card, read_canvas to identify it, keep its id and parentId, and omit requestId: its earlier generation ID is not an editing credential. Never ask the user to supply an internal requestId. Use parentId:null for a root answer. Repeating the same ID updates that block without duplicating it. This is a data-only update to the already open canvas; do not call open_canvas after writing.',
+    description: 'Create or rewrite a card with complete Markdown content. To link source text to a new card, read_canvas if needed, choose a new id, set parentId to the source card id, and supply selection identifying visible text in that parent. Clicking this marked text navigates to the child. You may choose anchors proactively: terms, chapter labels, outline entries, sentences, questions or any useful text. Use them for definitions, chapter navigation, examples, comparisons and other structures as appropriate; the child title need not equal selection.text. The source need not be in terms or selected through the UI. Write a parent before adding its children. Example: parent title "" and content "Explore: Setup | Examples"; child {id:"setup",parentId:"overview",title:"Getting started",content:"Chapter details...",terms:[],selection:{text:"Setup",start:9,end:14,prefix:"Explore: ",suffix:" | Examples"}} with the actual boardId. Offsets address rendered body text, not raw Markdown; exact text and nearby context help resolve repeated occurrences or approximate offsets. Omit selection for a general card-to-card relationship; parentId:null creates a root. terms marks phrases in THIS card content for further exploration; it does not select the incoming link. For a UI follow-up preserve the exact boardId, id, parentId, requestId and selection, filling the reserved card rather than creating another. For ordinary new cards omit requestId. To rewrite a completed card, identify it with read_canvas, keep its id and parentId, and omit requestId; never ask the user for an internal requestId. An existing ID replaces saved title, content and terms without retaining prior content; an omitted selection retains the existing anchor. A card has one parent and this operation cannot reparent it or connect two existing cards. Data-only update: do not call open_canvas after writing.',
     inputSchema: z.object({ boardId, id, parentId, width: cardWidth.optional(), title: z.string().trim().max(300), content: z.string().max(40000),
       terms: z.array(z.string().min(1).max(200)).max(80), selection, requestId: id.optional() }),
-    outputSchema: canvasOutput, annotations, _meta: { ui: { visibility: ['app', 'model'] } },
+    outputSchema: canvasOutput, annotations: { ...annotations, destructiveHint: true }, _meta: { ui: { visibility: ['app', 'model'] } },
   }, async args => result(await store.write(args.boardId, {
     id: args.id, parentId: args.parentId, title: args.title, content: args.content, width: args.width, selection: args.selection,
     terms: [...new Set(args.terms)].filter(term => args.content.includes(term)),
   }, args.requestId)))
 
   server.registerTool('read_canvas', {
-    title: 'Read explanation canvas', description: 'Read the latest canvas snapshot, including pending blocks.',
+    title: 'Read explanation canvas', description: 'Read the latest canvas snapshot, including full card content, real card IDs, parentId relationships, text anchors (selection), terms and pending requests. Use this to identify cards before editing/deleting, choose source text for linked cards, or enumerate descendants when a requested deletion includes a whole branch. Read data from structuredContent; do not guess existing IDs.',
     inputSchema: z.object({ boardId }), outputSchema: canvasOutput, annotations: { ...annotations, readOnlyHint: true },
     _meta: { ui: { visibility: ['app', 'model'] } },
   }, async args => result(await store.read(args.boardId)))
@@ -118,9 +126,9 @@ export function createMcpServer(store: CanvasRepository, widgetHtml?: string, wi
   }, async args => result(await store.replace(args.boardId, args.revision, args.blocks, args.layout)))
 
   server.registerTool('delete_blocks', {
-    title: 'Delete selected cards', description: 'Delete selected cards and their connections, retaining child cards as roots.',
-    inputSchema: z.object({ boardId, ids: z.array(id).max(500), detachIds: z.array(id).max(500).default([]) }), outputSchema: canvasOutput,
-    annotations: { ...annotations, destructiveHint: true }, _meta: { ui: { visibility: widgetHtml === undefined ? ['app', 'model'] : ['app'] } },
+    title: 'Delete cards or detach connections', description: 'Delete requested cards or remove parent connections in the current canvas. Use read_canvas first when IDs or relationships are unknown. ids deletes exactly those cards and their connections; deletion is NOT recursive. Surviving direct children become roots and lose their incoming text anchors; deeper relationships remain intact. To delete a whole branch, enumerate its descendants and include every intended card ID in ids. detachIds retains those cards and their content but removes their incoming parent connection and selection anchor; use ids:[] for connection-only removal. Example: {boardId,ids:["obsolete-card"]}; unlink only: {boardId,ids:[],detachIds:["child-card"]}. Preserve unrelated cards. This changes saved data without retaining deleted content; export first if a copy is needed. Returns the updated canvas, including an empty canvas if all cards were deleted. Does not delete the canvas from the account library. Do not reopen the canvas after this data-only update.',
+    inputSchema: z.object({ boardId, ids: z.array(id).max(500).describe('Exact card IDs to delete. Empty array when only removing connections.'), detachIds: z.array(id).max(500).default([]).describe('IDs of cards to retain as roots, removing their incoming connection and text anchor.') }), outputSchema: canvasOutput,
+    annotations: { ...annotations, destructiveHint: true }, _meta: { ui: { visibility: ['app', 'model'] } },
   }, async args => result(await store.remove(args.boardId, args.ids, args.detachIds)))
   return server
 }

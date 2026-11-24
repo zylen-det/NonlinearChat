@@ -210,7 +210,8 @@ button:focus-visible, .explainer-card:focus-visible { outline:2px solid var(--te
 .canvas .canvas__node:has(.explainer-card:hover),
 .canvas .canvas__node:focus-within { z-index:10 !important; }
 .canvas .canvas__edges { z-index:20; pointer-events:none; }
-.canvas .selection-connection { pointer-events:none; }
+.canvas .selection-connection { pointer-events:none; stroke:var(--muted); opacity:.45; }
+.canvas .selection-connection.is-emphasized { stroke:var(--secondary); opacity:1; }
 .canvas .canvas__viewport-portal { z-index:30; pointer-events:none; }
 .selection-mark-layer { position:absolute; inset:0; pointer-events:none; }
 .selection-mark { position:absolute; display:block; box-sizing:border-box; margin:0; padding:0; border:0; overflow:hidden; border-radius:3px; background:var(--float); color:var(--text); box-shadow:inset 0 -1px var(--muted); pointer-events:auto; cursor:pointer; text-align:left; }

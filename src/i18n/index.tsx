@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components -- Provider, hooks and locale helpers share this module. */
 import { createContext, useCallback, useContext, useEffect, useSyncExternalStore, type ReactNode } from 'react'
 import { messages, type MessageKey } from './messages'
 

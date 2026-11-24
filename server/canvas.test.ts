@@ -24,6 +24,7 @@ test('real MCP client: discover, render, recursive writes, retry, persistence an
   const listedResources = await client.listResources()
   assert.equal(listedResources.resources.find(resource => resource.uri === UI_URI)?.mimeType, 'text/html;profile=mcp-app')
   const write = tools.tools.find(tool => tool.name === 'write_block')!
+  assert.equal(write.annotations?.destructiveHint, true, 'writing an existing card replaces saved content')
   assert.equal((write._meta?.ui as { resourceUri?: string })?.resourceUri, undefined, 'writing a response must not request a new widget')
   const open = tools.tools.find(tool => tool.name === 'open_canvas')!
   assert.equal((open._meta?.ui as { resourceUri: string }).resourceUri, UI_URI)
