@@ -44,8 +44,8 @@ export function useIncrementalCardLayout(id: string, data: ExplainerNodeData,
           copy.classList.remove('is-loading')
           Object.assign(copy.style, { height: 'auto', overflow: 'visible', margin: '5px' })
           copy.querySelectorAll('.card-loading-status, .card-loading-skeleton, .card-loading-footer').forEach(el => el.remove())
-          measurement.append(copy)
-          card.append(measurement)
+          measurement.appendChild(copy)
+          card.appendChild(measurement)
           try {
             const desiredWidth = CARD_WIDTHS[latest.current.width ?? 'standard']
             target = resizeCardLocally(current, desiredWidth, width => {
