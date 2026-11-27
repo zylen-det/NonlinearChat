@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { resolveSelection, type SelectionAnchor } from '../core/selectionAnchor'
 import { useCanvasLanguage } from '../i18n'
-import { SelectionMarkContent } from './SelectionMarkContent'
 
 type Link = { target: string; anchor: SelectionAnchor }
 type Rect = { left: number; top: number; width: number; height: number }
-type Mark = Link & { rects: Rect[]; body: HTMLElement; bodyBox: Rect }
+type Mark = Link & { rects: Rect[] }
 
 /** Keep rendered Markdown intact; place one accessible link over each saved quote. */
 export function FocusSelectionHighlights({ bodyRef, links, onNavigate }: {
@@ -37,9 +36,7 @@ export function FocusSelectionHighlights({ bodyRef, links, onNavigate }: {
             line.left = Math.min(line.left, next.left); line.width = right - line.left
           } else rects.push(next)
         }
-        const bodyBounds = body.getBoundingClientRect()
-        const bodyBox = { left: bodyBounds.left - bounds.left, top: bodyBounds.top - bounds.top, width: bodyBounds.width, height: bodyBounds.height }
-        return rects.length ? [{ ...link, rects, body, bodyBox }] : []
+        return rects.length ? [{ ...link, rects }] : []
       }))
     }
     const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { if (alive) measure() }) }
@@ -71,9 +68,7 @@ export function FocusSelectionHighlights({ bodyRef, links, onNavigate }: {
         window.getSelection()?.removeAllRanges()
         onNavigate(mark.target)
       }}>
-      {mark.rects.map((rect, index) => <span key={index} className="selection-mark" aria-hidden="true" style={rect}>
-        <SelectionMarkContent body={mark.body} layout={{ width: mark.bodyBox.width, left: mark.bodyBox.left - rect.left, top: mark.bodyBox.top - rect.top }} />
-      </span>)}
+      {mark.rects.map((rect, index) => <span key={index} className="selection-mark" aria-hidden="true" style={rect} />)}
     </button>)}
   </div>
 }

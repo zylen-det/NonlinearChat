@@ -18,7 +18,7 @@ Passages that already have child cards are highlighted in the text. Click or tap
 
 Saved text selections identify the linked occurrence, including repeated words and phrases spanning Markdown formatting. If the selected passage has been removed, its highlight disappears; the child remains available in Node navigation. For older cards without a saved text selection, a matching child title can identify the passage instead.
 
-Use Node navigation to return to a parent or choose another child. **Back to canvas** exits Read mode. Escape closes an open navigation menu first, then exits Read mode.
+Use Node navigation to return to a parent or choose another child. **Back to canvas** exits Read mode. Escape closes an open navigation menu first, then exits Read mode. Returning to a previously visited card restores its scroll position for the current Read session.
 
 ## Zoom into a card
 

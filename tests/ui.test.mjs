@@ -177,6 +177,7 @@ test('left drag, Markdown/math hybrid editing, save/cancel and parent navigation
     format: 'infinity-explainer-rf', nodes, edges: [], viewport: { x: 0, y: 0, zoom: 1 },
   })), [make('root', 'Root', null, 80, 120), make('parent', 'Parent', 'root', 520, 120), make('child', 'Child', 'parent', 960, 120)])
   await page.goto(base)
+  await page.getByRole('button', { name: 'Dismiss guide', exact: true }).click()
   const root = page.locator('[data-node-id="root"]')
   await root.waitFor()
   await eventually(async () => await root.locator('.markdown-content strong').count() === 3)
@@ -324,6 +325,7 @@ test('hovered cards receive E/R/Z shortcuts without focus and preserve editor ty
       data: { text: `【${id}】\n\nOriginal content`, terms: [], userTerms: [], status: 'idle', w: 360, h: 240 } })),
   })))
   await page.goto(base)
+  await page.getByRole('button', { name: 'Dismiss guide', exact: true }).click()
   const first = page.locator('[data-node-id="first"]')
   const second = page.locator('[data-node-id="second"]')
   await second.waitFor()
@@ -1284,4 +1286,58 @@ test('live stream expands upward locally, caps only when boxed, and keeps its fi
     assert.deepEqual(await answer.evaluate(el => ({ transform: el.parentElement.style.transform, width: el.style.width, height: el.style.height })), beforeCompletion, 'reloading retains the final rectangle without auto-fit')
     assert.deepEqual(errors, [])
   })
+})
+
+
+test('frontend regressions: selection glyph alignment, read progress and Escape outside editor', async t => {
+  const base = await startVite(t)
+  const browser = await chromium.launch({ headless: true, executablePath: '/usr/bin/chromium' })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+  await page.addInitScript(() => {
+    const make = (id, body, parentId, x) => ({ id, type: 'explainer', position: { x, y: 120 }, width: 360, height: 320,
+      data: { text: `【${id}】\n\n${body}`, terms: [], userTerms: [], parentId, status: 'idle', w: 360, h: 320 } })
+    localStorage.setItem('infinity-explainer-canvas', JSON.stringify({ format: 'infinity-explainer-rf', viewport: { x: 0, y: 0, zoom: 1 },
+      nodes: [make('parent', 'A **quote** and `code`.\n\n```js\nconst selected = true\n```' + '\n\nReading paragraph.'.repeat(100), null, 80), make('child', 'Child answer.', 'parent', 520)],
+      edges: [{ id: 'link', source: 'parent', target: 'child', type: 'animatedEdge', data: { selection: { text: 'quote', start: 2, end: 7, prefix: 'A ', suffix: ' and code.' } } }] }))
+  })
+  await page.goto(base)
+  await page.getByRole('button', { name: 'Dismiss guide', exact: true }).click()
+  const parent = page.locator('[data-node-id="parent"]')
+  const mark = page.locator('.selection-mark').first()
+  await mark.waitFor()
+  await page.waitForTimeout(600)
+  const original = await parent.locator('.markdown-content strong').boundingBox()
+  const highlight = await mark.boundingBox()
+  assert.equal(await mark.locator('.markdown-content').count(), 0, 'highlight uses the original glyphs')
+  assert.ok(Math.abs(original.y - highlight.y) < 1, 'highlight stays aligned with the original text')
+  await parent.focus(); await parent.press('r')
+  const dialog = page.locator('.focus-view')
+  await dialog.waitFor()
+  await dialog.evaluate(el => { el.scrollTop = 500 })
+  const saved = await dialog.evaluate(el => el.scrollTop)
+  assert.ok(saved > 0)
+  await page.getByRole('button', { name: 'Node navigation', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Leaf cards' }).getByRole('button', { name: 'child', exact: true }).click()
+  await eventually(async () => await dialog.getAttribute('aria-label') === 'child')
+  await page.getByRole('navigation', { name: 'Parent cards' }).getByRole('button', { name: 'parent', exact: true }).click()
+  await eventually(async () => await dialog.getAttribute('aria-label') === 'parent')
+  assert.equal(await dialog.evaluate(el => el.scrollTop), saved, 'restore parent progress')
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape')
+  await parent.focus(); await parent.press('e')
+  const editor = parent.getByRole('textbox', { name: 'Card Markdown editor' })
+  await editor.waitFor()
+  await editor.press('Control+a')
+  await eventually(async () => await parent.locator('.cm-selectionBackground').count() > 0)
+  const selectionPaint = await parent.locator('.cm-selectionBackground').first().evaluate(el => ({
+    color: getComputedStyle(el).backgroundColor,
+    layer: getComputedStyle(el.parentElement).zIndex,
+  }))
+  assert.equal(selectionPaint.layer, '3', 'selection paints above opaque code lines')
+  assert.equal(selectionPaint.color, 'rgba(59, 130, 246, 0.38)')
+  await editor.press('Control+End'); await editor.pressSequentially('discard')
+  await parent.getByRole('button', { name: 'Save card', exact: true }).focus()
+  await page.keyboard.press('Escape')
+  await eventually(async () => await parent.locator('.hybrid-editor').count() === 0)
+  assert.doesNotMatch(await parent.locator('.card-content .markdown-content').innerText(), /discard/)
 })

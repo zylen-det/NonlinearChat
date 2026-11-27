@@ -5,13 +5,12 @@ import { ViewportPortal } from '../canvas/Canvas'
 import type { AnimatedEdgeData } from '../core/types'
 import { resolveSelection, selectionBody } from '../core/selectionAnchor'
 import { traceCanvas } from '../services/CanvasTrace'
-import { SelectionMarkContent } from './SelectionMarkContent'
 
 import { useReadingMode } from '../reading/context'
 
 type Point = { x: number; y: number }
 type Box = Point & { width: number; height: number }
-type Geometry = { start: Point; end: Point; rects: Box[]; body: HTMLElement | null; bodyBox: Box | null; detached: boolean }
+type Geometry = { start: Point; end: Point; rects: Box[]; detached: boolean }
 
 /** Dock to the facing side, away from the card's rounded corners. */
 function boundary(box: Box, toward: Point): Point {
@@ -25,7 +24,7 @@ function boundary(box: Box, toward: Point): Point {
   return { x: Math.max(box.x + 20, Math.min(box.x + box.width - 20, cx + dx * Math.abs((y - cy) / (dy || 1)))), y }
 }
 
-function SelectionMark({ rect, geometry, edgeId, target, text }: { rect: Box; geometry: Geometry; edgeId: string; target: string; text: string }) {
+function SelectionMark({ rect, edgeId, target, text }: { rect: Box; edgeId: string; target: string; text: string }) {
   const { t } = useCanvasLanguage()
   const flow = useCanvas()
   const reading = useReadingMode()
@@ -42,7 +41,7 @@ function SelectionMark({ rect, geometry, edgeId, target, text }: { rect: Box; ge
       flow.setNodes(nodes => nodes.map(node => ({ ...node, selected: node.id === target })))
       traceCanvas('viewport-request', { source: 'selection-navigation', target, before: flow.getViewport() }, true)
       void flow.fitView({ nodes: [{ id: target }], padding: 0.4, maxZoom: 1, duration: 250 })
-    }}>{geometry.body && geometry.bodyBox && <SelectionMarkContent body={geometry.body} layout={{ width: geometry.bodyBox.width, left: geometry.bodyBox.x - rect.x, top: geometry.bodyBox.y - rect.y }} />}</button>
+    }}></button>
 }
 
 function AnimatedEdge(props: Record<string, unknown>) {
@@ -100,7 +99,7 @@ function AnimatedEdge(props: Record<string, unknown>) {
         x: targetCenter.x >= closest.x + closest.width / 2 ? closest.x + closest.width : closest.x,
         y: closest.y + closest.height / 2,
       } : boundary(sourceBox, targetCenter)
-      setGeometry({ start, end: boundary(targetBox, start), rects, body, bodyBox: body ? box(body.getBoundingClientRect()) : null, detached: !!anchor && !range })
+      setGeometry({ start, end: boundary(targetBox, start), rects, detached: !!anchor && !range })
     }
     const schedule = () => { if (!active) return; cancelAnimationFrame(frame); frame = requestAnimationFrame(measure) }
     const resize = new ResizeObserver(schedule)
@@ -147,7 +146,7 @@ function AnimatedEdge(props: Record<string, unknown>) {
       pathLength={1} fill="none" stroke="var(--secondary)" strokeWidth={1.4} strokeLinecap="round"
       strokeDasharray={geometry.detached ? '0.025 0.025' : '1 0'} />
     <ViewportPortal><div className="selection-mark-layer">
-      {geometry.rects.map((rect, index) => <SelectionMark key={index} rect={rect} geometry={geometry} edgeId={id} target={target} text={data?.selection?.text ?? String(targetNode?.data.text ?? '').match(/^【(.+?)】/)?.[1] ?? ''} />)}
+      {geometry.rects.map((rect, index) => <SelectionMark key={index} rect={rect} edgeId={id} target={target} text={data?.selection?.text ?? String(targetNode?.data.text ?? '').match(/^【(.+?)】/)?.[1] ?? ''} />)}
     </div></ViewportPortal>
   </>
 }

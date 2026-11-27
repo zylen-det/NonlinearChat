@@ -5,7 +5,7 @@ import { useCanvasLanguage } from '../i18n'
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { ArrowLeft, DotsVerticalMoreMenu, ExitLogout } from '@openai/apps-sdk-ui/components/Icon';
 import { createPortal } from "react-dom";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useCanvas, useNodes, useEdges } from "../canvas/context";
 import { NodeResizer } from "../canvas/Canvas";
 import type { ExplainerNodeData } from "../core/types";
@@ -103,6 +103,16 @@ function ExplainerNode({
   }, [canvas, id, editText, data.text, behavior]);
 
   const handleCancelEdit = useCallback(() => { setEditing(false); setEditText(''); }, []);
+  useEffect(() => {
+    if (!editing) return;
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      event.preventDefault(); event.stopPropagation();
+      handleCancelEdit();
+    };
+    window.addEventListener('keydown', cancel, true);
+    return () => window.removeEventListener('keydown', cancel, true);
+  }, [editing, handleCancelEdit]);
 
   const duplicateCard = async () => {
     const source = canvas.getNode(id);
@@ -589,6 +599,10 @@ function FocusCard({ initialId, onClose }: { initialId: string; onClose: () => v
   const navigationRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const readingPositions = useRef(new Map<string, number>());
+  useLayoutEffect(() => {
+    dialogRef.current?.scrollTo(0, readingPositions.current.get(activeId) ?? 0);
+  }, [activeId]);
   const card = nodes.find(node => node.id === activeId);
   // Older local canvases stored the relationship only on the connection.
   // Explicit parent metadata (including a root's null) takes precedence.
@@ -645,10 +659,10 @@ function FocusCard({ initialId, onClose }: { initialId: string; onClose: () => v
   const title = text.match(/^【(.+?)】/)?.[1] ?? text.split('\n')[0];
   const body = text.startsWith('【') ? text.replace(/^【.+?】\s*/, '') : text;
   const jump = (id: string) => {
+    if (dialogRef.current) readingPositions.current.set(activeId, dialogRef.current.scrollTop);
     setActiveId(id);
     traceCanvas('viewport-request', { source: 'focus-navigation', target: id, before: flow.getViewport() }, true);
     void flow.fitView({ nodes: [{ id }], padding: 0.3, maxZoom: 1, duration: 250 });
-    document.querySelector('.focus-view')?.scrollTo(0, 0);
   };
   return createPortal(<section ref={dialogRef} className="focus-view" role="dialog" aria-modal="true" aria-label={title}>
     <div className="focus-navigation" ref={navigationRef}>

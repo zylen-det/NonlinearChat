@@ -1,7 +1,7 @@
 import { useCanvasLanguage } from '../i18n'
 import { useEffect, useRef } from 'react'
 import { Compartment, EditorState, Prec } from '@codemirror/state'
-import { EditorView, keymap } from '@codemirror/view'
+import { EditorView, keymap, drawSelection } from '@codemirror/view'
 import { hybridMarkdown, setTheme } from 'codemirror-markdown-hybrid'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
@@ -24,6 +24,7 @@ export function HybridMarkdownEditor({ initialText, onChange, onSave, onCancel }
       doc: initialText,
       extensions: [
         hybridMarkdown({ theme: theme(), enableCollapse: false }),
+        drawSelection(),
         labelConfig.current.of(EditorView.contentAttributes.of({ 'aria-label': t('Card Markdown editor') })),
         Prec.highest(keymap.of([
           { key: 'Escape', run: () => { callbacks.current.onCancel(); return true } },

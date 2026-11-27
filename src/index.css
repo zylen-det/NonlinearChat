@@ -197,7 +197,9 @@ button:focus-visible, .explainer-card:focus-visible { outline:2px solid var(--te
 .hybrid-editor .cm-editor input[type="checkbox"] { accent-color:var(--color-text); }
 .hybrid-editor .cm-editor .cm-gutters { background:var(--color-surface-secondary); color:var(--color-text-secondary); border-right-color:var(--color-border); }
 .hybrid-editor .cm-editor .cm-mermaid-preview .mermaid-error { color:var(--color-text-danger); }
-.hybrid-editor .cm-editor .cm-selectionBackground { background:var(--color-background-primary-soft-alpha-active) !important; }
+/* Paint above opaque code line backgrounds. */
+.hybrid-editor .cm-selectionLayer { z-index:3 !important; pointer-events:none; }
+.hybrid-editor .cm-editor .cm-selectionBackground { background:rgba(59,130,246,.38) !important; }
 .canvas__resize-control { border-color:var(--muted) !important; }
 .canvas .canvas__resize-control.handle { --resize-inset:3px; width:20px; height:20px; border-radius:50%; background:var(--text) !important; transform:translate(var(--resize-offset-x, 0px), var(--resize-offset-y, 0px)); }
 .canvas .canvas__resize-control.handle.left { --resize-offset-x:var(--resize-inset); }
@@ -214,10 +216,9 @@ button:focus-visible, .explainer-card:focus-visible { outline:2px solid var(--te
 .canvas .selection-connection.is-emphasized { stroke:var(--secondary); opacity:1; }
 .canvas .canvas__viewport-portal { z-index:30; pointer-events:none; }
 .selection-mark-layer { position:absolute; inset:0; pointer-events:none; }
-.selection-mark { position:absolute; display:block; box-sizing:border-box; margin:0; padding:0; border:0; overflow:hidden; border-radius:3px; background:var(--float); color:var(--text); box-shadow:inset 0 -1px var(--muted); pointer-events:auto; cursor:pointer; text-align:left; }
+.selection-mark { position:absolute; display:block; box-sizing:border-box; margin:0; padding:0; border:0; overflow:hidden; border-radius:3px; background:color-mix(in srgb,var(--text) 15%,transparent); color:var(--text); box-shadow:inset 0 -1px var(--muted); pointer-events:auto; cursor:pointer; text-align:left; }
 .selection-mark:hover,.selection-mark:focus-visible,
 .focus-selection-link:hover .selection-mark,.focus-selection-link:focus-visible .selection-mark { box-shadow:inset 0 -2px var(--text),0 0 0 2px var(--card-border); }
-.selection-mark > span { pointer-events:none; }
 .card-content ::selection { background:var(--card-border); color:var(--text); }
 
 /* Independent canvas reading mode. */
@@ -428,3 +429,5 @@ button:focus-visible, .explainer-card:focus-visible { outline:2px solid var(--te
   .getting-started-close { min-width:32px; height:32px; }
   .getting-started-trigger { top:68px; left:12px; }
 }
+
+:is(.card-content,.focus-body) ::selection { background:#2563eb; color:#fff; }
