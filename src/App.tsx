@@ -195,21 +195,27 @@ function InnerApp({ children }: { children?: ReactNode }) {
     })
   }, [canvas, behavior])
 
-  const handleExport = useCallback(() => {
+  const handleExport = useCallback(async () => {
     const blob = PersistenceService.exportToBlob(
       canvas.getNodes(),
       canvas.getEdges(),
       canvas.getViewport(),
     )
+    const filename = `infinity-explainer-${Date.now()}.json`
+    if (behavior.onExport) {
+      try { setActionError(''); await behavior.onExport(blob, filename) }
+      catch (error) { setActionError(error instanceof Error ? error.message : String(error)) }
+      return
+    }
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `infinity-explainer-${Date.now()}.json`
+    a.download = filename
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
     URL.revokeObjectURL(url)
-  }, [canvas])
+  }, [canvas, behavior])
 
   const handleImport = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]

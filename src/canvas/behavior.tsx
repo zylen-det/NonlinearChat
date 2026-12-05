@@ -15,6 +15,7 @@ export interface CanvasBehavior {
   onDuplicateCard?(id: string, sourceId: string): Promise<void>
   onSaveCard?(id: string, text: string): Promise<void>
   onImport?(json: string): Promise<{ viewport?: Viewport }>
+  onExport?(blob: Blob, filename: string): Promise<void>
   onDelete?(ids: string[], detachIds: string[]): Promise<void>
   onAsk?(id: string, text: string, selection: SelectionAnchor): Promise<string>
   onCancel?(id: string): Promise<void>
