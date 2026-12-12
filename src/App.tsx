@@ -17,8 +17,7 @@ import { createId } from './core/createId'
 import { SettingsPage } from './components/SettingsPage'
 import { loadAppearance, type Appearance } from './services/Appearance'
 import { PersistenceService } from './services/PersistenceService'
-import { createExampleCanvas } from './core/seed'
-import { EXAMPLE_CANVAS_DISMISSED_KEY } from '../shared/example-canvas.ts'
+import { createSeedNode } from './core/seed'
 import { llmService } from './core/services'
 import type { LLMConfig } from './core/types'
 import { CanvasBehaviorContext, useCanvasBehavior, type CanvasBehavior } from './canvas/behavior'
@@ -88,11 +87,9 @@ function InnerApp({ children }: { children?: ReactNode }) {
   // ── Initialize from persistence or seed ──
   const [initial] = useState(() => {
     const restored = localPersistence ? PersistenceService.tryRestore() : null
-    if (localPersistence && !restored && localStorage.getItem(EXAMPLE_CANVAS_DISMISSED_KEY) !== 'true') {
-      const example = createExampleCanvas()
-      return { nodes: example.nodes as unknown as CanvasNode[], edges: example.edges as unknown as CanvasEdge[], viewport: example.viewport }
-    }
-    return { nodes: (restored?.nodes ?? []) as CanvasNode[], edges: (restored?.edges ?? []) as CanvasEdge[], viewport: restored?.viewport }
+    const nodes = (restored?.nodes ?? []) as CanvasNode[]
+    if (localPersistence && !restored) nodes.push(createSeedNode() as unknown as CanvasNode)
+    return { nodes, edges: (restored?.edges ?? []) as CanvasEdge[], viewport: restored?.viewport }
   })
 
   // Auto-save & force render tracking
@@ -250,8 +247,6 @@ function InnerApp({ children }: { children?: ReactNode }) {
   }, [canvas, behavior, t])
 
   const handleClear = useCallback(() => {
-    // Clearing is a deliberate fresh start: do not re-seed the example.
-    localStorage.setItem(EXAMPLE_CANVAS_DISMISSED_KEY, 'true')
     PersistenceService.clear()
     window.location.reload()
   }, [])

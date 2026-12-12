@@ -1,7 +1,6 @@
 import type { ExplainerNodeData } from './types'
 import { dictionary } from '../dictionary'
 import { createId } from './createId'
-import { exampleCanvasBlocks, exampleCanvasLayout } from '../../shared/example-canvas.ts'
 
 export const demoTerms = Object.keys(dictionary)
 
@@ -39,41 +38,4 @@ export function createSeedNode(): {
       h: 420,
     },
   }
-}
-
-/** First-run example: root card with two child cards anchored to selected terms. */
-export function createExampleCanvas() {
-  const layout = exampleCanvasLayout('local')
-  const cards = new Map(layout.cards.map(card => [card.id, card]))
-  const blocks = exampleCanvasBlocks()
-  const nodes = blocks.map(block => {
-    const card = cards.get(block.id)!
-    return {
-      id: block.id,
-      type: 'explainer',
-      position: card.position,
-      width: card.width,
-      height: card.height,
-      data: {
-        parentId: block.parentId,
-        text: `【${block.title}】\n\n${block.content}`,
-        terms: block.terms,
-        userTerms: [],
-        status: 'idle',
-        errorMessage: '',
-        w: card.width,
-        h: card.height,
-      } satisfies ExplainerNodeData,
-    }
-  })
-  const edges = blocks.filter(block => block.parentId).map(block => ({
-    id: `edge-${block.id}`,
-    source: block.parentId!,
-    target: block.id,
-    sourceHandle: 's',
-    targetHandle: 't',
-    type: 'animatedEdge',
-    data: { selection: block.selection, startAnchorX: 1, startAnchorY: 0.5, endAnchorX: 0, endAnchorY: 0.5 },
-  }))
-  return { nodes, edges, viewport: layout.viewport }
 }
