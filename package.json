@@ -9,7 +9,7 @@
     "start:mcp": "node server/index.ts",
     "setup:mcp": "npm install --prefix server",
     "check:mcp": "tsc -p server/tsconfig.json",
-    "test": "node --test server/*.test.ts tests/reading.test.ts tests/llm.test.ts tests/model-list.test.ts tests/spatial-layout.test.ts",
+    "test": "node --test server/*.test.ts tests/reading.test.ts tests/llm.test.ts tests/model-list.test.ts tests/spatial-layout.test.ts tests/example-canvas.test.ts",
     "lint": "eslint .",
     "preview": "vite preview",
     "test:ui": "npm run build && node --test --test-concurrency=1 tests/ui.test.mjs",

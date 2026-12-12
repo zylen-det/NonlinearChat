@@ -4,6 +4,8 @@ A question often leads to another question. Here, you can select a passage, ask 
 
 ## Start with something to explore
 
+On first open, the canvas starts with a small example: the terms in the root card already branch into two child cards. You can pan, zoom, and select text before signing in or setting up AI; you are only asked to connect AI when you actually create a new branch. Clear the canvas to start empty, and the example will not come back.
+
 Open a canvas from the website and add a passage to start from. You can write and arrange cards before setting up AI.
 
 1. Find the canvas controls at the bottom right. Expand them if they are collapsed.
