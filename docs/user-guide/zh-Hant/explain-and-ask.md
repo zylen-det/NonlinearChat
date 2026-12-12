@@ -1,4 +1,4 @@
-<!-- {"title": "選取文字、解釋與提問", "description": "從卡片中的一段文字，延伸出保留上下文的新解釋。", "group": 1, "keywords": "selection explain ask toolbar 選字 選取文字 解釋 提問", "related": ["own-model", "cards", "troubleshooting"]} -->
+<!-- {"title": "從回答中繼續追問", "description": "從引發問題的文字出發，延伸探索並保留原本的上下文。", "group": 1, "keywords": "selection explain ask toolbar 選字 選取文字 解釋 提問", "related": ["own-model", "cards", "troubleshooting"]} -->
 
 ## 操作前
 

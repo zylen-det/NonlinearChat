@@ -1,8 +1,10 @@
-<!-- {"title": "建立第一張畫布", "description": "從一小段文字開始，建立彼此連接的解釋路徑。", "group": 0, "keywords": "getting started first canvas tutorial 開始 教學", "related": ["cards", "explain-and-ask", "own-model"]} -->
+<!-- {"title": "開始第一次對話", "description": "從一段文字展開追問，探索不同方向，同時保留原本的脈絡。", "group": 0, "keywords": "getting started first canvas tutorial 開始 教學", "related": ["cards", "explain-and-ask", "own-model"]} -->
 
-## 從卡片開始
+一個問題往往會引出另一個問題。在這裡，你可以選取一段文字繼續追問，想探索其他方向時再回到原文。回答會以相連的卡片呈現，讓你看見對話如何延伸。
 
-從網站開啟畫布。還沒設定 AI，也能先寫入及排列卡片。
+## 從想探索的內容開始
+
+從網站開啟畫布，加入一段想了解的內容。還沒設定 AI，也能先寫入及排列卡片。
 
 1. 找到右下角的畫布工具列；若已收起，先展開。
 2. 點選「新增卡片」（+）。

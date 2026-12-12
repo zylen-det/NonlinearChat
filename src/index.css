@@ -361,6 +361,7 @@ button:focus-visible, .explainer-card:focus-visible { outline:2px solid var(--te
 .settings-content { box-sizing:border-box; padding:24px; }
 .settings-header { display:flex; align-items:center; gap:12px; margin-bottom:24px; }
 .settings-header h1 { margin:0; font-size:28px; font-weight:600; }
+.settings-version { margin-left:auto; color:var(--secondary); font-size:12px; font-variant-numeric:tabular-nums; background:none; }
 .appearance-settings,.llm-settings { padding:24px; margin-bottom:24px; border:1px solid var(--card-border); border-radius:18px; background:var(--float); }
 .appearance-settings h2 { font-size:18px; font-weight:600; margin:0 0 8px; }
 .appearance-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:8px; }

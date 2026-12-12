@@ -1,4 +1,4 @@
-<!-- {"title": "Explain and ask about text", "description": "Select a phrase and grow a new explanation from its exact context.", "group": 1, "keywords": "selection explain ask toolbar 選字 選取文字 解釋 提問", "related": ["own-model", "cards", "troubleshooting"]} -->
+<!-- {"title": "Ask about any part of an answer", "description": "Follow a question from the words that prompted it, without losing the original context.", "group": 1, "keywords": "selection explain ask toolbar 選字 選取文字 解釋 提問", "related": ["own-model", "cards", "troubleshooting"]} -->
 
 ## Before you select
 

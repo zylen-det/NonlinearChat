@@ -24,7 +24,7 @@ export function CanvasGettingStarted({ needsModel, expanded, onExpandedChange, o
     <p>{t(needsModel ? 'Connect a model to explain ideas and ask follow-up questions.' : hasContent ? 'Select text in a saved card, then choose Explain or Ask.' : 'Add a card and write something you want to understand.')}</p>
     {needsModel && <nav className="getting-started-options" aria-label={t('AI options')}>
       <button onClick={onConfigure}><Settings aria-hidden="true" /><span><strong>Your own LLM</strong><small>{t('Your API or a local model')}</small></span></button>
-      {alternative && <button onClick={alternative.onOpen}><Chat aria-hidden="true" /><span><strong>{alternative.label}</strong><small>{t('Use Infinity Explainer in your chatbot conversations')}</small></span></button>}
+      {alternative && <button onClick={alternative.onOpen}><Chat aria-hidden="true" /><span><strong>{alternative.label}</strong><small>{t('Use in your chatbot conversations')}</small></span></button>}
     </nav>}
     {hasContent && needsModel && showTip && <div className="getting-started-tip"><span>{t('You can keep writing and arranging cards while you decide.')}</span><button aria-label={t('Dismiss tip')} onClick={() => setShowTip(false)}><CloseBold aria-hidden="true" /></button></div>}
     {hasContent && !needsModel && <div className="getting-started-example"><span>{t('Select text')}</span><span>{t('Explain')} / {t('Ask')}</span></div>}

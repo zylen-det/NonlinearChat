@@ -7,6 +7,7 @@ import { LLMConfigPanel } from './LLMConfigPanel'
 import type { LLMConfig } from '../core/types'
 
 import type { Appearance } from '../services/Appearance'
+import { CANVAS_VERSION } from '../version'
 
 function colorHex(value: string) {
   const canvas = document.createElement('canvas')
@@ -131,6 +132,7 @@ export function SettingsPage({ appearance, onAppearanceChange, config, onSaveCon
       <header className="settings-header">
         <Button color="secondary" variant="ghost" size="xl" uniform aria-label={t("返回畫布")} title={t("返回畫布")} onClick={onClose}><ArrowLeft /></Button>
         <h1 id="settings-title">{t("設定")}</h1>
+        <span className="settings-version">{CANVAS_VERSION}</span>
       </header>
       <section className="language-settings">
         <label htmlFor="canvas-language">{t("Language")}</label>

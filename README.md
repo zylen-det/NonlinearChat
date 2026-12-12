@@ -1,12 +1,29 @@
-# Infinity Explainer
+# [NonlinearChat](https://nonlinearchat.zylen.studio/)
 
-**Follow your curiosity. Keep the context.**
+**Why should chat be linear?**
 
-An infinite canvas for exploring ideas with AI. Expand a term or selected passage
-into a connected explanation card, follow the concepts inside it, and keep your
-reading path visible.
+Select a phrase in an AI answer and ask a follow-up. The reply opens in a
+connected card. Follow that branch as far as you like, then return to the
+original passage and explore another question.
 
 https://github.com/user-attachments/assets/df7ff6d9-7c8c-4706-b52b-abfe9026b820
+
+## Get started
+
+- **Use [ChatGPT](https://nonlinearchat.zylen.studio/docs/en/chatgpt) or [Claude](https://nonlinearchat.zylen.studio/docs/en/claude).** [Connect your chatbot](https://nonlinearchat.zylen.studio/app/connections#connect) to use its model without a separate API key.
+- **[Open the web app](https://nonlinearchat.zylen.studio/app).** Connect your own model and sign in to save canvases to your account.
+- **[Run locally](#run-locally).** Use your own model and keep canvases in your browser.
+
+This repository (formerly Infinity Explainer) contains the open-source canvas,
+standalone app, and [local MCP server](#integrate-with-an-agent). The hosted
+service handles accounts and cloud storage separately.
+
+## Explore and read
+
+- Expand a term or selected text into a connected explanation.
+- Arrange, resize, edit, and connect cards as your exploration grows.
+- Read Markdown and mathematical notation, focus on a card, and navigate its parents.
+- Preserve your canvas between visits and export it as JSON.
 
 ## Run locally
 
@@ -23,7 +40,11 @@ IPv4 network interfaces (`0.0.0.0`), run
 on all available network interfaces, including IPv6 where supported.
 
 Open <http://localhost:5173>. In Settings, select a provider and enter its model
-ID and API key. Requests and streaming use [Vercel AI SDK](https://ai-sdk.dev/docs/introduction)
+ID and API key if required.
+
+### Model configuration
+
+Requests and streaming use [Vercel AI SDK](https://ai-sdk.dev/docs/introduction)
 and its maintained provider adapters. The app includes:
 
 - Native adapters: OpenAI, Anthropic, Google Gemini, DeepSeek, Mistral, Groq, xAI, Cohere.
@@ -61,13 +82,6 @@ Settings, including any API key, are saved in browser local storage on this
 origin. Selected passages and available parent context go to your configured
 model endpoint. Canvas contents, positions, and viewport are also saved locally;
 export and import JSON files for backup or transfer.
-
-## Explore and read
-
-- Expand a term or selected text into a connected explanation.
-- Arrange, resize, edit, and connect cards as your exploration grows.
-- Read Markdown and mathematical notation, focus on a card, and navigate its parents.
-- Preserve your canvas between visits and export it as JSON.
 
 ## Integrate with an agent
 
