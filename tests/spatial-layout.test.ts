@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { placePendingCard, rectIsClear, resizeCardLocally, stepCardRect, type CardRect } from '../src/canvas/spatialLayout.ts'
+import { nearestEdgeAnchor, placePendingCard, rectIsClear, resizeCardLocally, stepCardRect, type CardRect } from '../src/canvas/spatialLayout.ts'
 
 const current = { x: 0, y: 0, width: 380, height: 240 }
 
@@ -56,6 +56,21 @@ test('diagonal space can be used without moving any other card', () => {
   assert.deepEqual(rect, target)
 })
 
+test('nearestEdgeAnchor picks the closest edge and places vertical children at CARD_MARGIN without width inflation', () => {
+  const wide = { x: 0, y: 0, width: 520, height: 240 }
+  const anchor = nearestEdgeAnchor(wide, { x: 260, y: 30 })
+  assert.equal(anchor.angle, -Math.PI / 2)
+  assert.deepEqual(anchor.edge, { x: 260, y: 0 })
+  const placed = placePendingCard(wide, anchor.angle, [wide], 380, 240, anchor)
+  assert.equal(placed.y + placed.height, -40)
+  assert.ok(rectIsClear(placed, [wide]))
+
+  const blocked = [wide, placed]
+  const swung = placePendingCard(wide, anchor.angle, blocked, 380, 240, anchor)
+  assert.ok(rectIsClear(swung, blocked))
+  assert.notEqual(swung.x, placed.x)
+})
+
 test('successive content updates keep acquired space and are stable under repeated measurements', () => {
   let rect: CardRect = current
   const obstacles = [{ x: -1000, y: 500, width: 2400, height: 100 }]
@@ -89,4 +104,19 @@ test('resizing recovers incrementally after a user drags the placeholder into a 
   assert.ok(rectIsClear(target, obstacles))
   for (let i = 0; i < 180; i++) rect = stepCardRect(rect, target, obstacles, 16)
   assert.deepEqual(rect, target)
+})
+
+test('nearestEdgeAnchor picks the closest edge and places vertical children at CARD_MARGIN without width inflation', () => {
+  const wide = { x: 0, y: 0, width: 520, height: 240 }
+  const anchor = nearestEdgeAnchor(wide, { x: 260, y: 30 })
+  assert.equal(anchor.angle, -Math.PI / 2)
+  assert.deepEqual(anchor.edge, { x: 260, y: 0 })
+  const placed = placePendingCard(wide, anchor.angle, [wide], 380, 240, anchor)
+  assert.equal(placed.y + placed.height, -40)
+  assert.ok(rectIsClear(placed, [wide]))
+
+  const blocked = [wide, placed]
+  const swung = placePendingCard(wide, anchor.angle, blocked, 380, 240, anchor)
+  assert.ok(rectIsClear(swung, blocked))
+  assert.notEqual(swung.x, placed.x)
 })

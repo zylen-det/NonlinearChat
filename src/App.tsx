@@ -8,7 +8,9 @@ import { useSafeFloatingPosition } from './components/useSafeFloatingPosition'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Canvas, Background, CanvasProvider } from './canvas/Canvas'
 import { useCanvas } from './canvas/context'
-import type { Node as CanvasNode, Edge as CanvasEdge } from './canvas/store'
+import { nodeSize, type Node as CanvasNode, type Edge as CanvasEdge } from './canvas/store'
+import { nearestEdgeAnchor, placePendingCard } from './canvas/spatialLayout'
+import { CARD_WIDTHS } from '../shared/card-size'
 
 import ExplainerNode from './components/ExplainerNode'
 import AnimatedEdge from './components/AnimatedEdge'
@@ -153,29 +155,30 @@ function InnerApp({ children }: { children?: ReactNode }) {
   }, [contextMenu])
 
   const handleAddCard = useCallback((point?: { x: number; y: number }, selection?: CardSelection) => {
-    const width = 360, height = 240, gap = 40
+    const width = CARD_WIDTHS.standard, height = 240
     const nodes = canvas.getNodes()
     const source = selection ? canvas.getNode(selection.nodeId) : undefined
     if (selection && !source) return
-    const surface = document.querySelector('.canvas-surface')!.getBoundingClientRect()
-    const center = canvas.screenToCanvasPosition({ x: surface.left + surface.width / 2, y: surface.top + surface.height / 2 })
-    const position = source
-      ? { x: source.position.x + (source.width ?? source.measured?.width ?? width) + gap, y: source.position.y }
-      : point ? canvas.screenToCanvasPosition(point) : { x: center.x - width / 2, y: center.y - height / 2 }
-    // Keep the clicked position for the context menu; find free space for the other entrances.
-    if (!point || source) {
-      for (let attempt = 0; attempt <= nodes.length; attempt++) {
-        const collision = nodes.find(node => position.x < node.position.x + (node.width ?? node.measured?.width ?? width) + gap &&
-          position.x + width + gap > node.position.x && position.y < node.position.y + (node.height ?? node.measured?.height ?? height) + gap &&
-          position.y + height + gap > node.position.y)
-        if (!collision) break
-        position.y = collision.position.y + (collision.height ?? collision.measured?.height ?? height) + gap
-      }
+    const obstacles = nodes.filter(n => !n.hidden).map(n => ({ ...n.position, ...nodeSize(n) }))
+    let rect: { x: number; y: number; width: number; height: number }
+    if (source && selection) {
+      const sourceRect = { ...source.position, ...nodeSize(source) }
+      const flowPos = canvas.screenToCanvasPosition({ x: selection.x, y: selection.y })
+      const anchor = nearestEdgeAnchor(sourceRect, flowPos)
+      rect = placePendingCard(sourceRect, anchor.angle, obstacles, width, height, anchor)
+    } else if (point) {
+      const clicked = canvas.screenToCanvasPosition(point)
+      rect = { x: clicked.x, y: clicked.y, width, height }
+    } else {
+      const surface = document.querySelector('.canvas-surface')!.getBoundingClientRect()
+      const center = canvas.screenToCanvasPosition({ x: surface.left + surface.width / 2, y: surface.top + surface.height / 2 })
+      rect = placePendingCard({ x: center.x, y: center.y, width: 0, height: 0 }, 0, obstacles, width, height)
     }
+    const position = { x: rect.x, y: rect.y }
     const id = createId()
     canvas.setNodes(current => [...current.map(node => ({ ...node, selected: false })), {
       id, type: 'explainer', position, width, height, selected: true,
-      data: { parentId: source?.id ?? null, text: '', terms: [], userTerms: [], status: 'idle', errorMessage: '', w: width, h: height },
+      data: { parentId: source?.id ?? null, autoSize: true, layoutPending: true, text: '', terms: [], userTerms: [], status: 'idle', errorMessage: '', w: width, h: height },
     }])
     if (source && selection) canvas.setEdges(current => [...current, {
       id: createId(), source: source.id, target: id, sourceHandle: 's', targetHandle: 't', type: 'animatedEdge',

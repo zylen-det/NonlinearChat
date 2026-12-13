@@ -10,17 +10,44 @@ export function rectIsClear(rect: CardRect, obstacles: readonly CardRect[], marg
     bottom(rect) <= o.y - margin + .01 || rect.y >= bottom(o) + margin - .01)
 }
 
+export function nearestEdgeAnchor(source: CardRect, point: { x: number; y: number }): {
+  origin: { x: number; y: number }
+  edge: { x: number; y: number }
+  angle: number
+} {
+  const cx = clamp(point.x, source.x, source.x + source.width)
+  const cy = clamp(point.y, source.y, source.y + source.height)
+  const candidates = [
+    { d: Math.abs(point.x - source.x), edge: { x: source.x, y: cy }, angle: Math.PI },
+    { d: Math.abs(source.x + source.width - point.x), edge: { x: source.x + source.width, y: cy }, angle: 0 },
+    { d: Math.abs(point.y - source.y), edge: { x: cx, y: source.y }, angle: -Math.PI / 2 },
+    { d: Math.abs(source.y + source.height - point.y), edge: { x: cx, y: source.y + source.height }, angle: Math.PI / 2 },
+  ]
+  const best = candidates.reduce((a, b) => (b.d < a.d ? b : a))
+  return { origin: point, edge: best.edge, angle: best.angle }
+}
+
 /** Only used to place the immediate placeholder. Never used to resize an answer. */
-export function placePendingCard(source: CardRect, angle: number, obstacles: readonly CardRect[], width = 380, height = 240): CardRect {
-  const cx = source.x + source.width / 2, cy = source.y + source.height / 2
-  let radius = Math.max(source.width, source.height) / 2 + 50
+export function placePendingCard(
+  source: CardRect,
+  angle: number,
+  obstacles: readonly CardRect[],
+  width = 380,
+  height = 240,
+  anchor?: { origin: { x: number; y: number }; edge: { x: number; y: number } },
+): CardRect {
+  const cx = anchor ? anchor.origin.x : source.x + source.width / 2
+  const cy = anchor ? anchor.origin.y : source.y + source.height / 2
+  let radius = anchor
+    ? Math.hypot(anchor.edge.x - anchor.origin.x, anchor.edge.y - anchor.origin.y) +
+      (Math.abs(Math.cos(angle)) * width + Math.abs(Math.sin(angle)) * height) / 2 +
+      CARD_MARGIN
+    : Math.max(source.width, source.height) / 2 + 50
   let step = 0
   for (let attempt = 0; attempt < 1000; attempt++, radius += 4, step += .15) {
     const direction = angle + Math.sin(step * 2) * Math.PI * .4
-    for (let r = radius; r < radius + 500; r += 4) {
-      const rect = { x: cx + Math.cos(direction) * r - width / 2, y: cy + Math.sin(direction) * r - height / 2, width, height }
-      if (rectIsClear(rect, obstacles)) return rect
-    }
+    const rect = { x: cx + Math.cos(direction) * radius - width / 2, y: cy + Math.sin(direction) * radius - height / 2, width, height }
+    if (rectIsClear(rect, obstacles)) return rect
   }
   return { x: Math.max(right(source), ...obstacles.map(right)) + CARD_MARGIN, y: source.y, width, height }
 }

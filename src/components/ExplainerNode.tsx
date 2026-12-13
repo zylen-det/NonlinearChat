@@ -1,4 +1,4 @@
-import { placePendingCard } from '../canvas/spatialLayout';
+import { nearestEdgeAnchor, placePendingCard } from '../canvas/spatialLayout';
 import { useIncrementalCardLayout } from '../canvas/useIncrementalCardLayout';
 import { nodeSize } from '../canvas/store';
 import { useCanvasLanguage } from '../i18n'
@@ -163,25 +163,17 @@ function ExplainerNode({
       const sourceW = containerRef.current?.offsetWidth ?? srcData.w ?? 360;
       const sourceH = containerRef.current?.offsetHeight ?? srcData.h ?? 240;
       const srcPos = sourceNode.position;
-      const srcBounds = {
-        minX: srcPos.x,
-        minY: srcPos.y,
-        maxX: srcPos.x + sourceW,
-        maxY: srcPos.y + sourceH,
-      };
-
-      const centerX = (srcBounds.minX + srcBounds.maxX) / 2;
-      const centerY = (srcBounds.minY + srcBounds.maxY) / 2;
 
       // 將螢幕座標轉換為 flow 座標
       const flowPos = canvas.screenToCanvasPosition({
         x: e.clientX,
         y: e.clientY,
       });
-      const baseAngle = Math.atan2(flowPos.y - centerY, flowPos.x - centerX);
+      const sourceRect = { ...srcPos, width: sourceW, height: sourceH };
+      const anchor = nearestEdgeAnchor(sourceRect, flowPos);
 
       const obstacles = currentNodes.filter(n => !n.hidden).map(n => ({ ...n.position, ...nodeSize(n) }));
-      const pending = placePendingCard({ ...srcPos, width: sourceW, height: sourceH }, baseAngle, obstacles);
+      const pending = placePendingCard(sourceRect, anchor.angle, obstacles, 380, 240, anchor);
       const { x: newX, y: newY, width: W, height: H } = pending;
 
       // 建立新節點
