@@ -1341,3 +1341,33 @@ test('frontend regressions: selection glyph alignment, read progress and Escape 
   await eventually(async () => await parent.locator('.hybrid-editor').count() === 0)
   assert.doesNotMatch(await parent.locator('.card-content .markdown-content').innerText(), /discard/)
 })
+
+test('mobile bottom controls open read mode and expose clear zoom/read icons', async t => {
+  const base = await startVite(t)
+  const browser = await chromium.launch({ headless: true, executablePath: '/usr/bin/chromium' })
+  t.after(() => browser.close())
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  const page = await context.newPage()
+  await page.addInitScript(() => {
+    localStorage.setItem('infinity-explainer-canvas', JSON.stringify({
+      format: 'infinity-explainer-rf',
+      viewport: { x: 0, y: 0, zoom: 1 },
+      nodes: [
+        { id: 'root', type: 'explainer', position: { x: 40, y: 80 }, width: 300, height: 220, data: { text: '【Mobile Root】\n\nMobile read mode body.', terms: [], userTerms: [], status: 'idle', parentId: null, w: 300, h: 220 } },
+      ],
+      edges: [],
+    }))
+  })
+  await page.goto(base)
+  const readButton = page.locator('.canvas-controls').getByRole('button', { name: 'Read mode', exact: true })
+  const zoomButton = page.locator('.canvas-controls').getByRole('button', { name: 'Zoom mode', exact: true })
+  await readButton.scrollIntoViewIfNeeded()
+  await zoomButton.scrollIntoViewIfNeeded()
+  assert.ok(await zoomButton.locator('svg circle').count() > 0, 'zoom mode uses magnifying glass icon')
+  await readButton.click()
+  const dialog = page.locator('.focus-view')
+  await dialog.waitFor()
+  assert.equal(await dialog.getAttribute('aria-label'), 'Mobile Root')
+  await dialog.getByRole('button', { name: 'Back to canvas', exact: true }).click()
+  await dialog.waitFor({ state: 'hidden' })
+})

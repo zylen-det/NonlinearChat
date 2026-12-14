@@ -4,11 +4,12 @@ import { CardActionsContext } from './CardActionsContext'
 import { useCanvas, useViewport } from '../canvas/context'
 import { useReadingMode } from '../reading/context'
 import { Button } from '@openai/apps-sdk-ui/components/Button'
-import { BookOpen, Collapse, ExitLogout, Expand, Minus, Plus } from '@openai/apps-sdk-ui/components/Icon'
+import { BookOpen, ExitLogout, Expand, Minus, Plus } from '@openai/apps-sdk-ui/components/Icon'
 
-export function CanvasControls({ onAddCard, readingMode, connectionsVisible, onConnectionsChange, onReadingModeChange }: {
+export function CanvasControls({ onAddCard, readingMode, connectionsVisible, onConnectionsChange, onReadingModeChange, onReadMode }: {
   onAddCard: () => void
   onReadingModeChange: () => void
+  onReadMode: () => void
   readingMode: boolean
   connectionsVisible: boolean
   onConnectionsChange: () => void
@@ -77,9 +78,18 @@ export function CanvasControls({ onAddCard, readingMode, connectionsVisible, onC
       </svg>
     </Button>
     <Button className="canvas-icon" color="secondary" variant="ghost" size="2xl" uniform
+      aria-label={t("Read mode")} title={t("Read mode")} onClick={onReadMode}>
+      <BookOpen />
+    </Button>
+    <Button className="canvas-icon" color="secondary" variant="ghost" size="2xl" uniform
       aria-label={readingMode ? t("退出縮放模式") : t("縮放模式")} title={readingMode ? t("退出縮放模式") : t("縮放模式")}
       aria-pressed={readingMode} onClick={onReadingModeChange}>
-      {readingMode ? <Collapse /> : <BookOpen />}
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-4.05-4.05" />
+        <path d="M8 11h6" />
+        {!readingMode && <path d="M11 8v6" />}
+      </svg>
     </Button>
     </div>
     </div>

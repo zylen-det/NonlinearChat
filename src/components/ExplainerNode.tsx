@@ -5,7 +5,7 @@ import { useCanvasLanguage } from '../i18n'
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { ArrowLeft, DotsVerticalMoreMenu, ExitLogout } from '@openai/apps-sdk-ui/components/Icon';
 import { createPortal } from "react-dom";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useCanvas, useNodes, useEdges } from "../canvas/context";
 import { NodeResizer } from "../canvas/Canvas";
 import type { ExplainerNodeData } from "../core/types";
@@ -14,6 +14,7 @@ import { MarkdownContent } from "./MarkdownContent";
 import { FocusSelectionHighlights } from './FocusSelectionHighlights';
 import { CardSurface } from "./CardSurface";
 import { CardActions } from './CardActions';
+import { CardActionsContext } from './CardActionsContext';
 import { getClickableTerms } from "../core/types";
 import { termRegistry, llmService } from "../core/services";
 import { useCanvasBehavior } from '../canvas/behavior';
@@ -51,9 +52,9 @@ function ExplainerNode({
   const manualResults = behavior.resultUpdates === 'manual';
   const explainStream = useMemo<ILLMService['explainStream']>(() => behavior.explain ?? llmService.explainStream.bind(llmService), [behavior.explain]);
   const reading = useReadingMode();
+  const { openReadMode } = useContext(CardActionsContext);
   const [loadingTerm, setLoadingTerm] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
-  const [focused, setFocused] = useState(false);
   const [editText, setEditText] = useState("");
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const closeContextMenu = useCallback(() => setContextMenu(null), []);
@@ -433,12 +434,12 @@ function ExplainerNode({
       if (key === 'e') {
         if (editing) void handleSaveEdit();
         else { setEditText(data.text); setEditing(true); }
-      } else if (key === 'r') setFocused(true);
+      } else if (key === 'r') openReadMode(id);
       else reading.enter(id);
     };
     document.addEventListener('keydown', shortcut, true);
     return () => document.removeEventListener('keydown', shortcut, true);
-  }, [id, data.text, editing, isLoading, reading, handleSaveEdit]);
+  }, [id, data.text, editing, isLoading, reading, openReadMode, handleSaveEdit]);
 
 
   return (
@@ -486,10 +487,9 @@ function ExplainerNode({
         <button disabled={isLoading} title={editing ? t("Save (Ctrl/⌘ Enter)") : t("Edit card (E)")} aria-label={editing ? t("Save card") : t("Edit card")} aria-keyshortcuts={editing ? "Control+Enter Meta+Enter" : "E"} onClick={() => { if (editing) void handleSaveEdit(); else { setEditText(data.text); setEditing(true); } }}>{editing ? <><span aria-hidden="true">✓</span><span>{t("Save")}</span></> : <><kbd aria-hidden="true">E</kbd><span>{t("Edit")}</span></>}</button>
         {isLoading && body.trim() && behavior.onCancel && <button onClick={() => { void behavior.onCancel!(id).catch(error => canvas.updateNodeData(id, { status: 'error', errorMessage: error.message })); }}>{t("Stop waiting")}</button>}
         {editing && <button aria-label={t("Cancel editing")} title={t("Cancel (Escape)")} onClick={handleCancelEdit}>×</button>}
-        <button className="card-mode-action" title={t("Read card (R)")} aria-label={t("Read card")} aria-keyshortcuts="R" onClick={() => setFocused(true)}><kbd aria-hidden="true">R</kbd><span>{t("Read")}</span></button>
+        <button className="card-mode-action" title={t("Read card (R)")} aria-label={t("Read card")} aria-keyshortcuts="R" onClick={() => openReadMode(id)}><kbd aria-hidden="true">R</kbd><span>{t("Read")}</span></button>
         <button className="card-mode-action" title={t("在畫布中縮放 (Z)")} aria-label={t("Zoom card")} aria-keyshortcuts="Z" onClick={() => reading.enter(id)}><kbd aria-hidden="true">Z</kbd><span>{t("Zoom")}</span></button>
       </div></CardActions>
-      {focused && <FocusCard initialId={id} onClose={() => setFocused(false)} />}
       <NodeResizer minWidth={200} minHeight={100} isVisible={selected && !reading.activeId} />
 
 
@@ -580,7 +580,7 @@ function ExplainerNode({
   );
 }
 
-function FocusCard({ initialId, onClose }: { initialId: string; onClose: () => void }) {
+export function FocusCard({ initialId, onClose }: { initialId: string; onClose: () => void }) {
   const { t } = useCanvasLanguage()
   const flow = useCanvas();
   const nodes = useNodes();

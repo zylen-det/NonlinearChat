@@ -12,7 +12,7 @@ import { nodeSize, type Node as CanvasNode, type Edge as CanvasEdge } from './ca
 import { nearestEdgeAnchor, placePendingCard } from './canvas/spatialLayout'
 import { CARD_WIDTHS } from '../shared/card-size'
 
-import ExplainerNode from './components/ExplainerNode'
+import ExplainerNode, { FocusCard } from './components/ExplainerNode'
 import AnimatedEdge from './components/AnimatedEdge'
 import { SelectionPopover, type CardSelection } from './components/SelectionPopover'
 import { createId } from './core/createId'
@@ -32,7 +32,12 @@ const nodeTypes = { explainer: ExplainerNode }
 const edgeTypes = { animatedEdge: AnimatedEdge }
 
 /** Card data and camera state live in the shared canvas store. */
-function InnerApp({ children }: { children?: ReactNode }) {
+function InnerApp({ children, focusId, onOpenReadMode, onCloseReadMode }: {
+  children?: ReactNode
+  focusId: string | null
+  onOpenReadMode: (id: string) => void
+  onCloseReadMode: () => void
+}) {
   const { t } = useCanvasLanguage()
   const behavior = useCanvasBehavior()
   const localPersistence = behavior.persistence !== 'manual'
@@ -304,8 +309,14 @@ function InnerApp({ children }: { children?: ReactNode }) {
 
       <CanvasControls onAddCard={() => handleAddCard()} readingMode={!!reading.activeId}
         onReadingModeChange={() => reading.activeId ? reading.exit() : reading.enter()}
+        onReadMode={() => {
+          const all = canvas.getNodes()
+          const next = reading.activeId ?? all.find(node => node.selected)?.id ?? all[0]?.id
+          if (next) onOpenReadMode(next)
+        }}
         connectionsVisible={connectionsVisible && !reading.activeId}
         onConnectionsChange={() => setConnectionsVisible(value => !value)} />
+      {focusId && <FocusCard initialId={focusId} onClose={onCloseReadMode} />}
       <ReadingOverlay />
       {!reading.activeId && (behavior.setupHintVisible !== false || guideRequested) && <CanvasGettingStarted needsModel={modelSettings && llmConfig.provider === 'disabled'}
         expanded={showGuide} onExpandedChange={setShowGuide}
@@ -362,13 +373,14 @@ function InnerApp({ children }: { children?: ReactNode }) {
 
 function App({ behavior = {}, children, language }: { behavior?: CanvasBehavior; children?: ReactNode; language?: CanvasLanguage }) {
   const [target, setTarget] = useState<HTMLDivElement | null>(null)
+  const [focusId, setFocusId] = useState<string | null>(null)
   return (
     <CanvasLanguageProvider language={language}>
     <CanvasBehaviorContext value={behavior}>
-    <CardActionsContext value={{ target, setTarget }}>
+    <CardActionsContext value={{ target, setTarget, openReadMode: setFocusId }}>
     <DraftProvider>
     <CanvasProvider>
-      <ReadingModeProvider><InnerApp>{children}</InnerApp></ReadingModeProvider>
+      <ReadingModeProvider><InnerApp focusId={focusId} onOpenReadMode={setFocusId} onCloseReadMode={() => setFocusId(null)}>{children}</InnerApp></ReadingModeProvider>
     </CanvasProvider>
     </DraftProvider>
     </CardActionsContext>
