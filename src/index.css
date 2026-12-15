@@ -74,6 +74,7 @@ button:focus-visible, .explainer-card:focus-visible { outline:2px solid var(--te
 .card-actions kbd { display:inline-grid; place-items:center; width:16px; height:18px; border:1px solid var(--card-border); border-radius:3px; font:inherit; line-height:1; }
 .card-actions button:hover { color:var(--text); background:var(--bg); }
 .card-actions button:disabled { opacity:.45; cursor:default; }
+.card-actions .card-mobile-delete { display:none; }
 .empty-card-hint { display:flex; align-items:center; justify-content:center; width:100%; min-height:100%; padding:0; border:0; background:transparent; color:var(--muted); text-align:center; }
 .empty-card-hint:hover { color:var(--text); }
 .selection-popover.canvas-context-menu { z-index:10002; width:190px; display:flex; flex-direction:column; flex-wrap:nowrap; align-items:stretch; gap:2px; padding:4px; }
@@ -391,6 +392,9 @@ button:focus-visible, .explainer-card:focus-visible { outline:2px solid var(--te
   #mobile-card-actions:empty { display:none; }
   #mobile-card-actions .card-actions { display:flex; position:static; opacity:1; pointer-events:auto; transform:none; flex-wrap:wrap; justify-content:center; }
   #mobile-card-actions .card-actions button { min-width:60px; min-height:44px; border-radius:999px; font-size:14px; }
+  #mobile-card-actions .card-actions .card-mobile-delete { display:inline-flex; min-width:44px; padding:0 12px; color:var(--color-text-danger); background:color-mix(in srgb, var(--color-text-danger) 12%, transparent); }
+  #mobile-card-actions .card-actions .card-mobile-delete:hover { color:var(--color-text-danger); background:color-mix(in srgb, var(--color-text-danger) 20%, transparent); }
+  #mobile-card-actions .card-actions .card-mobile-delete svg { width:16px; height:16px; }
   #mobile-card-actions .card-mode-action { display:none; }
   .explainer-card:is(:hover,:focus-within) .card-surface path { d:var(--card-outline-rest); }
 }

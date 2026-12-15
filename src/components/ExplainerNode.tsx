@@ -3,7 +3,7 @@ import { useIncrementalCardLayout } from '../canvas/useIncrementalCardLayout';
 import { nodeSize } from '../canvas/store';
 import { useCanvasLanguage } from '../i18n'
 import { Button } from '@openai/apps-sdk-ui/components/Button';
-import { ArrowLeft, DotsVerticalMoreMenu, ExitLogout } from '@openai/apps-sdk-ui/components/Icon';
+import { ArrowLeft, DotsVerticalMoreMenu, ExitLogout, Trash } from '@openai/apps-sdk-ui/components/Icon';
 import { createPortal } from "react-dom";
 import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useCanvas, useNodes, useEdges } from "../canvas/context";
@@ -55,6 +55,7 @@ function ExplainerNode({
   const { openReadMode } = useContext(CardActionsContext);
   const [loadingTerm, setLoadingTerm] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [editText, setEditText] = useState("");
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const closeContextMenu = useCallback(() => setContextMenu(null), []);
@@ -484,7 +485,8 @@ function ExplainerNode({
         onEdit={() => { setEditText(data.text); setEditing(true); }}
         onCopy={() => navigator.clipboard.writeText(data.text)} onDuplicate={duplicateCard} onDelete={deleteCard} />}
       <CardActions id={id}><div role="group" aria-label={t("Card actions")} className={`card-actions nodrag nopan${reading.activeId ? " reading-card-actions" : ""}`} onPointerDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
-        <button disabled={isLoading} title={editing ? t("Save (Ctrl/⌘ Enter)") : t("Edit card (E)")} aria-label={editing ? t("Save card") : t("Edit card")} aria-keyshortcuts={editing ? "Control+Enter Meta+Enter" : "E"} onClick={() => { if (editing) void handleSaveEdit(); else { setEditText(data.text); setEditing(true); } }}>{editing ? <><span aria-hidden="true">✓</span><span>{t("Save")}</span></> : <><kbd aria-hidden="true">E</kbd><span>{t("Edit")}</span></>}</button>
+        <button disabled={isLoading || deleting} title={editing ? t("Save (Ctrl/⌘ Enter)") : t("Edit card (E)")} aria-label={editing ? t("Save card") : t("Edit card")} aria-keyshortcuts={editing ? "Control+Enter Meta+Enter" : "E"} onClick={() => { if (editing) void handleSaveEdit(); else { setEditText(data.text); setEditing(true); } }}>{editing ? <><span aria-hidden="true">✓</span><span>{t("Save")}</span></> : <><kbd aria-hidden="true">E</kbd><span>{t("Edit")}</span></>}</button>
+        {!editing && !reading.activeId && <button className="card-mobile-delete" disabled={isLoading || deleting} title={t("Delete card")} aria-label={t("Delete card")} onClick={() => { setDeleting(true); void deleteCard().catch(error => { canvas.updateNodeData(id, { errorMessage: error instanceof Error ? error.message : String(error) }); }).finally(() => setDeleting(false)); }}><Trash aria-hidden="true" /></button>}
         {isLoading && body.trim() && behavior.onCancel && <button onClick={() => { void behavior.onCancel!(id).catch(error => canvas.updateNodeData(id, { status: 'error', errorMessage: error.message })); }}>{t("Stop waiting")}</button>}
         {editing && <button aria-label={t("Cancel editing")} title={t("Cancel (Escape)")} onClick={handleCancelEdit}>×</button>}
         <button className="card-mode-action" title={t("Read card (R)")} aria-label={t("Read card")} aria-keyshortcuts="R" onClick={() => openReadMode(id)}><kbd aria-hidden="true">R</kbd><span>{t("Read")}</span></button>
