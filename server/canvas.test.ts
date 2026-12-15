@@ -49,18 +49,24 @@ test('real MCP client: discover, render, recursive writes, retry, persistence an
   assert.ok(isCanvasSnapshot(result.structuredContent))
   assert.deepEqual(result.structuredContent.blocks[0].terms, ['MFCC'])
 
+  const childSelection = { text: 'MFCC', start: 4, end: 8, prefix: '音色可以用 ', suffix: ' 描述。' }
   result = await client.callTool({ name: 'prepare_block', arguments: {
-    boardId, id: 'child', parentId: 'root', title: 'MFCC', requestId: 'request-one',
+    boardId, id: 'child', parentId: 'root', title: 'MFCC', requestId: 'request-one', selection: childSelection,
   } })
   assert.ok(isCanvasSnapshot(result.structuredContent))
   assert.equal(result.structuredContent.blocks[1].status, 'pending')
   await client.callTool({ name: 'cancel_block', arguments: { boardId, id: 'child', requestId: 'request-one', error: 'Timed out' } })
-  await client.callTool({ name: 'prepare_block', arguments: { boardId, id: 'child', parentId: 'root', title: 'MFCC', requestId: 'request-two' } })
+  const retried = await client.callTool({ name: 'prepare_block', arguments: { boardId, id: 'child', parentId: 'root', title: 'MFCC', requestId: 'request-two' } })
+  assert.ok(isCanvasSnapshot(retried.structuredContent))
+  assert.deepEqual(retried.structuredContent.blocks[1].selection, childSelection, 'retry preserves existing selection anchor')
   const child = { boardId, id: 'child', parentId: 'root', title: 'MFCC', content: 'MFCC 使用 Mel scale。', terms: ['Mel scale'] }
   result = await client.callTool({ name: 'write_block', arguments: { ...child, requestId: 'request-one' } })
   assert.equal(result.isError, true, 'an old reply must not overwrite a retried request')
+  assert.match(JSON.stringify(result.content), /request-two/, 'stale requestId error reveals the active pending target')
+  assert.match(JSON.stringify(result.content), /read_canvas/)
   result = await client.callTool({ name: 'write_block', arguments: { ...child, id: 'wrong-child', requestId: 'request-two' } })
   assert.equal(result.isError, true, 'a response cannot create a replacement for its reserved card')
+  assert.match(JSON.stringify(result.content), /child/)
   result = await client.callTool({ name: 'write_block', arguments: { ...child, id: 'invented-child' } })
   assert.equal(result.isError, true, 'inventing an ID and omitting requestId cannot bypass the reservation')
   assert.match(JSON.stringify(result.content), /request-two/)

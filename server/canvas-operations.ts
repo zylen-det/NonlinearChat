@@ -13,26 +13,43 @@ export function saveLayout(board: CanvasSnapshot, layout: CanvasLayout) {
   return board
 }
 
+const pendingTarget = (boardId: string, block: CanvasBlock) => ({
+  boardId, id: block.id, parentId: block.parentId, requestId: block.requestId,
+  ...(block.selection ? { selection: block.selection } : {}),
+})
+
 export function prepareBlock(board: CanvasSnapshot, id: string, parentId: string | null, title: string, requestId: string, selection?: CanvasBlock['selection']) {
   const existing = board.blocks.find(b => b.id === id)
   if (existing?.status === 'ready') throw new Error('Cannot overwrite a completed block with a pending request')
-  return upsert(board, { id, parentId, title, ...(selection ? { selection } : {}), content: '', terms: [], status: 'pending', requestId, error: '' })
+  const anchor = selection ?? existing?.selection
+  return upsert(board, { id, parentId, title, ...(anchor ? { selection: anchor } : {}), content: '', terms: [], status: 'pending', requestId, error: '' })
 }
 
 export function writeBlock(board: CanvasSnapshot, block: BlockInput, requestId?: string) {
   const existing = board.blocks.find(b => b.id === block.id)
-  if (requestId && !existing) throw new Error('Stale request: reserved block no longer exists')
   const waiting = board.blocks.filter(b => b.parentId === block.parentId && b.status === 'pending' && b.requestId)
+  if (requestId && !existing) {
+    throw new Error(waiting.length
+      ? `Stale request: reserved block ${block.id} no longer exists. An explanation is already reserved for this parent; call write_block with the current target if you are answering it, or call read_canvas: ${JSON.stringify(waiting.map(b => pendingTarget(board.boardId, b)))}`
+      : `Stale request: reserved block ${block.id} no longer exists. Call read_canvas to inspect current cards before writing.`)
+  }
   // A user can add an empty card while another answer is being generated.
   if (!existing && waiting.length && (block.title !== '' || block.content !== '')) {
-    throw new Error(`An explanation is already reserved for this parent. Call write_block with the original target instead of creating a new ID: ${JSON.stringify(waiting.map(b => ({ boardId: board.boardId, id: b.id, parentId: b.parentId, requestId: b.requestId })))}`)
+    throw new Error(`An explanation is already reserved for this parent. Call write_block with the original target instead of creating a new ID: ${JSON.stringify(waiting.map(b => pendingTarget(board.boardId, b)))}`)
   }
   const reserved = requestId ? board.blocks.find(b => b.requestId === requestId) : undefined
-  if (reserved && reserved.id !== block.id) throw new Error('Reply must update its reserved block ID')
+  if (reserved && reserved.id !== block.id) {
+    throw new Error(`Reply must update its reserved block ID: ${JSON.stringify(pendingTarget(board.boardId, reserved))}`)
+  }
   // A request ID identifies a generation, not permission to edit a finished card.
   // Ordinary rewrites retire that generation below; late replies must then fail
   // even when the stored requestId has become null.
-  if (requestId !== undefined && existing?.requestId !== requestId) throw new Error('Stale requestId')
+  if (requestId !== undefined && existing?.requestId !== requestId) {
+    if (existing && existing.status !== 'ready' && existing.requestId) {
+      throw new Error(`Stale requestId for block ${existing.id}. This card is currently waiting for a newer request; call write_block with this current target if you are fulfilling the latest request, or call read_canvas to inspect the canvas: ${JSON.stringify(pendingTarget(board.boardId, existing))}`)
+    }
+    throw new Error(`Stale requestId: block ${existing?.id ?? block.id} is already completed (status: ${existing?.status ?? 'unknown'}) and no longer accepts this requestId. Call read_canvas to check the current canvas; omit requestId only when intentionally editing a completed card.`)
+  }
   if (existing?.requestId && existing.status !== 'ready' && requestId === undefined) throw new Error('Stale or missing requestId')
   if (existing && existing.parentId !== block.parentId) throw new Error('Cannot change a block parent')
   return upsert(board, { ...block, width: block.width ?? existing?.width ?? 'standard', ...(existing?.userTerms ? { userTerms: existing.userTerms } : {}),
