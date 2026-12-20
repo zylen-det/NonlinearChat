@@ -113,6 +113,7 @@ export function ReadingModeProvider({ children }: { children: ReactNode }) {
     apply(undefined, true)
     const wheel = (e: WheelEvent) => {
       if (!(e.target instanceof Element) || !e.target.closest('.canvas, .reading-minimap')) return
+      if (e.target.closest('input, textarea, select, [contenteditable], .cm-editor')) return
       e.preventDefault(); e.stopPropagation()
       const scale = e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? pane.clientHeight : 1
       apply((positions.current.get(activeId) ?? 0) + e.deltaY * scale / flow.getZoom())
@@ -130,8 +131,8 @@ export function ReadingModeProvider({ children }: { children: ReactNode }) {
     }
     const touchEnd = () => { touchY = null }
     const keyboard = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || (e.target as Element)?.closest('input, textarea, select, [contenteditable], [role="textbox"], [role="dialog"]')) return
       if (e.key === 'Escape') { exit(); return }
-      if ((e.target as Element)?.closest('input, textarea, button, a, [contenteditable]')) return
       const step = ({ ArrowDown: 50, ArrowUp: -50, PageDown: 500, PageUp: -500, ' ': e.shiftKey ? -500 : 500 } as Record<string, number>)[e.key]
       if (step !== undefined || e.key === 'Home' || e.key === 'End') {
         e.preventDefault()

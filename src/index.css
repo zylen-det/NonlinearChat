@@ -225,12 +225,10 @@ button:focus-visible, .explainer-card:focus-visible { outline:2px solid var(--te
 
 /* Independent canvas reading mode. */
 .reading-mode .canvas-hint { display:none; }
-.reading-mode .explainer-card { opacity:.25; cursor:default; }
-.reading-mode .explainer-card.reading-active { opacity:1; --card-outline-color:var(--secondary); }
+.reading-mode .explainer-card.reading-active { --card-outline-color:var(--secondary); }
 .reading-mode .explainer-card .card-surface path { d:var(--card-outline-rest); }
 .reading-mode .card-content { scrollbar-width:none; overscroll-behavior:contain; }
 .reading-mode .card-content::-webkit-scrollbar { display:none; }
-.reading-mode .reading-card-actions { display:none; }
 .canvas .selection-connection.reading-connection { pointer-events:stroke; cursor:pointer; stroke-width:3; }
 .reading-minimap { position:absolute; right:18px; top:135px; bottom:80px; width:98px; z-index:40; display:flex; flex-direction:column; gap:10px; color:var(--secondary); font:11px system-ui; }
 .reading-map-title { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -303,7 +301,6 @@ button:focus-visible, .explainer-card:focus-visible { outline:2px solid var(--te
 }
 .canvas-corner-controls button:hover { background: var(--float); }
 .canvas-corner-controls button:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
-.reading-mode .canvas-corner-controls { display: none; }
 
 .focus-view { position:absolute; z-index:10000; inset:0; background:var(--card); overflow:auto; overscroll-behavior:contain; }
 .focus-paper { box-sizing:content-box; max-width:730px; margin:clamp(72px,10vh,120px) auto 100px; padding:0 80px; }
@@ -331,7 +328,6 @@ button:focus-visible, .explainer-card:focus-visible { outline:2px solid var(--te
 .markdown-content li + li { margin-top:4px; }
 .markdown-content a { text-decoration:underline; }
 .markdown-content hr { margin:24px 0; border-color:var(--card-border); }
-.reading-mode .canvas-menu { display:none; }
 
 @media(max-width:700px) {
   .canvas-controls { right:12px; bottom:16px; gap:8px; }

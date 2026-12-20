@@ -133,14 +133,12 @@ function AnimatedEdge(props: Record<string, unknown>) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!geometry])
 
-  if (!geometry || (reading.activeId && reading.activeId !== source && reading.activeId !== target)) return null
+  if (!geometry) return null
   const { start, end } = geometry
   const dx = end.x - start.x
   const pathD = `M ${start.x} ${start.y} C ${start.x + dx / 2} ${start.y}, ${start.x + dx / 2} ${end.y}, ${end.x} ${end.y}`
-  const readingVisible = !reading.activeId || reading.hoveredTarget === target
   return <>
     <path ref={path} className={`selection-connection${reading.activeId ? " reading-connection" : ""}${emphasized || reading.activeId ? " is-emphasized" : ""}`}
-      style={reading.activeId ? { opacity: readingVisible ? 1 : 0 } : undefined}
       onPointerEnter={() => reading.hover(target)} onPointerLeave={() => reading.hover(null)}
       onClick={() => { if (reading.activeId) reading.enter(reading.activeId === target ? source : target) }} data-selection-connected={!geometry.detached} d={pathD}
       pathLength={1} fill="none" stroke="var(--secondary)" strokeWidth={1.4} strokeLinecap="round"

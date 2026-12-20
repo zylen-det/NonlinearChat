@@ -121,6 +121,11 @@ function InnerApp({ children, focusId, onOpenReadMode, onCloseReadMode }: {
   // ── Import / Export ──
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [actionError, setActionError] = useState('')
+  useEffect(() => {
+    if (!actionError) return
+    const timer = setTimeout(() => setActionError(''), 5000)
+    return () => clearTimeout(timer)
+  }, [actionError])
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null)
   const contextMenuRef = useRef<HTMLDivElement>(null)
   const canvasMenuRef = useRef<HTMLDetailsElement>(null)
@@ -197,11 +202,12 @@ function InnerApp({ children, focusId, onOpenReadMode, onCloseReadMode }: {
     })
     // Bring cards placed beyond the current viewport into view, then focus the card itself.
     requestAnimationFrame(() => {
-      if (!point || source) void canvas.fitView({ nodes: [{ id }], padding: 0.4, maxZoom: Math.min(1, canvas.getZoom()),
+      if (reading.activeId) reading.enter(id)
+      else if (!point || source) void canvas.fitView({ nodes: [{ id }], padding: 0.4, maxZoom: Math.min(1, canvas.getZoom()),
         duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200 })
       document.querySelector<HTMLElement>(`[data-node-id="${id}"]`)?.focus({ preventScroll: true })
     })
-  }, [canvas, behavior])
+  }, [canvas, behavior, reading])
 
   const handleExport = useCallback(async () => {
     const blob = PersistenceService.exportToBlob(
@@ -288,7 +294,7 @@ function InnerApp({ children, focusId, onOpenReadMode, onCloseReadMode }: {
           onMoveEnd={(event) => { if (event && reading.activeId) reading.snap() }}
           onPaneContextMenu={event => { event.preventDefault(); setContextMenu({ x: event.clientX, y: event.clientY }) }}
           onMoveStart={() => setContextMenu(null)}
-          deleteKeyCode={reading.activeId ? null : ['Backspace', 'Delete']}
+          deleteKeyCode={['Backspace', 'Delete']}
           onDelete={!behavior.onDelete ? ({ edges }) => {
             const detached = new Set(edges.map(edge => edge.target))
             canvas.setNodes(nodes => nodes.map(node => detached.has(node.id)
@@ -300,8 +306,8 @@ function InnerApp({ children, focusId, onOpenReadMode, onCloseReadMode }: {
             } catch (error) { setActionError(error instanceof Error ? error.message : String(error)) }
             return false
           } : undefined}
-          edgesVisible={connectionsVisible && !reading.activeId}
-          nodesDraggable={!reading.activeId}
+          edgesVisible={connectionsVisible}
+          nodesDraggable={true}
         >
           <Background />
         </Canvas>
@@ -314,11 +320,11 @@ function InnerApp({ children, focusId, onOpenReadMode, onCloseReadMode }: {
           const next = reading.activeId ?? all.find(node => node.selected)?.id ?? all[0]?.id
           if (next) onOpenReadMode(next)
         }}
-        connectionsVisible={connectionsVisible && !reading.activeId}
+        connectionsVisible={connectionsVisible}
         onConnectionsChange={() => setConnectionsVisible(value => !value)} />
       {focusId && <FocusCard initialId={focusId} onClose={onCloseReadMode} />}
       <ReadingOverlay />
-      {!reading.activeId && (behavior.setupHintVisible !== false || guideRequested) && <CanvasGettingStarted needsModel={modelSettings && llmConfig.provider === 'disabled'}
+      {(behavior.setupHintVisible !== false || guideRequested) && <CanvasGettingStarted needsModel={modelSettings && llmConfig.provider === 'disabled'}
         expanded={showGuide} onExpandedChange={setShowGuide}
         onConfigure={() => { setSettingsSection('model'); setShowConfig(true) }}
         alternative={behavior.onboardingAlternative} />}

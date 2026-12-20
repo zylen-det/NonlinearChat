@@ -435,9 +435,7 @@ test('canvas reading unifies camera and content scrolling, minimap navigation an
   const mark = page.locator('.selection-mark').first()
   await mark.waitFor()
   const line = page.locator('.selection-connection')
-  assert.equal(await line.evaluate(el => getComputedStyle(el).opacity), '0')
-  await mark.hover()
-  await eventually(async () => await line.evaluate(el => getComputedStyle(el).opacity) === '1')
+  assert.equal(await line.evaluate(el => getComputedStyle(el).opacity), '1')
   await mark.click()
   await eventually(async () => await page.locator('.reading-active').getAttribute('data-node-id') === 'short')
   await page.waitForTimeout(300)
@@ -1025,9 +1023,13 @@ test('settings persist custom appearance and local LLM configuration; controls c
   await page.getByRole('button', { name: 'Expand canvas controls' }).click()
   await toggle.click()
   await page.getByRole('button', { name: 'Zoom mode', exact: true }).click()
-  assert.equal(await toggle.isDisabled(), true)
+  assert.equal(await toggle.isDisabled(), false)
   assert.equal(await toggle.getAttribute('aria-pressed'), 'false')
   assert.equal(await page.locator('.canvas__edges').evaluate(el => getComputedStyle(el).display), 'none')
+  await toggle.click()
+  assert.equal(await toggle.getAttribute('aria-pressed'), 'true')
+  assert.notEqual(await page.locator('.canvas__edges').evaluate(el => getComputedStyle(el).display), 'none')
+  assert.equal(await page.getByRole('button', { name: 'Add card', exact: true }).isVisible(), true)
   const readingZoom = page.getByRole('slider', { name: 'Canvas zoom', exact: true })
   assert.equal(await readingZoom.isEnabled(), true)
   await page.waitForTimeout(300) // Let the reading entrance reach its fitted zoom.
@@ -1370,4 +1372,60 @@ test('mobile bottom controls open read mode and expose clear zoom/read icons', a
   assert.equal(await dialog.getAttribute('aria-label'), 'Mobile Root')
   await dialog.getByRole('button', { name: 'Back to canvas', exact: true }).click()
   await dialog.waitFor({ state: 'hidden' })
+})
+
+test('zoom mode allows editing, adding and deleting cards while keeping viewport snapping', async t => {
+  const base = await startVite(t)
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined) })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 1200, height: 800 } })
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.addInitScript(() => {
+    localStorage.setItem('infinity-explainer-canvas', JSON.stringify({
+      format: 'infinity-explainer-rf',
+      viewport: { x: 0, y: 0, zoom: 1 },
+      nodes: [
+        { id: 'c1', type: 'explainer', position: { x: 80, y: 80 }, width: 360, height: 240, data: { text: '【Card One】\n\nOriginal body.', terms: [], userTerms: [], status: 'idle', parentId: null, w: 360, h: 240 } },
+      ],
+      edges: [],
+    }))
+  })
+  await page.goto(base)
+  const card = page.locator('[data-node-id="c1"]')
+  await card.waitFor()
+  await page.getByRole('button', { name: 'Zoom mode', exact: true }).click()
+  await page.locator('.reading-minimap').waitFor()
+  assert.equal(await page.locator('.reading-active').getAttribute('data-node-id'), 'c1')
+
+  // Edit with E, cancel with Escape without exiting zoom mode, then edit and save.
+  await card.hover()
+  await page.keyboard.press('e')
+  const editor = card.getByRole('textbox', { name: 'Card Markdown editor' })
+  await editor.waitFor()
+  await editor.press('Escape')
+  await eventually(async () => await card.locator('.hybrid-editor').count() === 0)
+  assert.equal(await page.locator('.reading-minimap').count(), 1, 'Escape from editor keeps zoom mode active')
+
+  await card.hover()
+  await card.getByRole('button', { name: 'Edit card', exact: true }).click()
+  await editor.waitFor()
+  await editor.press('Control+End')
+  await editor.pressSequentially(' Edited.')
+  await card.getByRole('button', { name: 'Save card', exact: true }).click()
+  await eventually(async () => await card.locator('.hybrid-editor').count() === 0)
+  assert.match(await card.locator('.card-content .markdown-content').innerText(), /Edited\./)
+
+  // Add card in zoom mode snaps to the new card, and Delete removes it.
+  await page.getByRole('button', { name: 'Add card', exact: true }).click()
+  await eventually(async () => await page.locator('.explainer-card').count() === 2)
+  await eventually(async () => (await page.locator('.reading-active').getAttribute('data-node-id')) !== 'c1')
+  const addedId = await page.locator('.reading-active').getAttribute('data-node-id')
+  const addedCard = page.locator(`[data-node-id="${addedId}"]`)
+  await page.waitForTimeout(300)
+  await addedCard.click()
+  await eventually(async () => (await addedCard.getAttribute('class') ?? '').includes('has-focus'))
+  await addedCard.press('Delete')
+  await eventually(async () => await page.locator('.explainer-card').count() === 1)
+  assert.deepEqual(errors, [])
 })

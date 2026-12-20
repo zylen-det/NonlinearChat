@@ -16,6 +16,16 @@ export function SelectionPopover({ onAddCard, onModelRequired }: { onAddCard: (s
   const [question, setQuestion] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(''), 5000)
+    return () => clearTimeout(timer)
+  }, [notice])
+  useEffect(() => {
+    if (!error) return
+    const timer = setTimeout(() => setError(''), 5000)
+    return () => clearTimeout(timer)
+  }, [error])
   const popoverRef = useRef<HTMLDivElement>(null)
   useSafeFloatingPosition(popoverRef, selection && !asking ? selection.x - 180 : undefined,
     selection && !asking ? selection.y + 12 : undefined, true)

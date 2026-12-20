@@ -422,7 +422,7 @@ function ExplainerNode({
 
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || reading.activeId) return;
+      if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
       const target = event.target;
       if (!(target instanceof Element) || target.closest('input, textarea, select, [contenteditable], [role="textbox"], [role="dialog"]')) return;
       // Hover takes priority over a card that retained keyboard focus.
@@ -481,18 +481,18 @@ function ExplainerNode({
        }}
      >
       <CardSurface />
-      {contextMenu && <CardContextMenu {...contextMenu} disabled={isLoading || editing || !!reading.activeId} onClose={closeContextMenu}
+      {contextMenu && <CardContextMenu {...contextMenu} disabled={isLoading || editing} onClose={closeContextMenu}
         onEdit={() => { setEditText(data.text); setEditing(true); }}
         onCopy={() => navigator.clipboard.writeText(data.text)} onDuplicate={duplicateCard} onDelete={deleteCard} />}
-      <CardActions id={id}><div role="group" aria-label={t("Card actions")} className={`card-actions nodrag nopan${reading.activeId ? " reading-card-actions" : ""}`} onPointerDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
+      <CardActions id={id}><div role="group" aria-label={t("Card actions")} className="card-actions nodrag nopan" onPointerDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
         <button disabled={isLoading || deleting} title={editing ? t("Save (Ctrl/⌘ Enter)") : t("Edit card (E)")} aria-label={editing ? t("Save card") : t("Edit card")} aria-keyshortcuts={editing ? "Control+Enter Meta+Enter" : "E"} onClick={() => { if (editing) void handleSaveEdit(); else { setEditText(data.text); setEditing(true); } }}>{editing ? <><span aria-hidden="true">✓</span><span>{t("Save")}</span></> : <><Pencil aria-hidden="true" /><span>{t("Edit")}</span></>}</button>
-        {!editing && !reading.activeId && <button className="card-mobile-delete" disabled={isLoading || deleting} title={t("Delete card")} aria-label={t("Delete card")} onClick={() => { setDeleting(true); void deleteCard().catch(error => { canvas.updateNodeData(id, { errorMessage: error instanceof Error ? error.message : String(error) }); }).finally(() => setDeleting(false)); }}><Trash aria-hidden="true" /></button>}
+        {!editing && <button className="card-mobile-delete" disabled={isLoading || deleting} title={t("Delete card")} aria-label={t("Delete card")} onClick={() => { setDeleting(true); void deleteCard().catch(error => { canvas.updateNodeData(id, { errorMessage: error instanceof Error ? error.message : String(error) }); }).finally(() => setDeleting(false)); }}><Trash aria-hidden="true" /></button>}
         {isLoading && body.trim() && behavior.onCancel && <button onClick={() => { void behavior.onCancel!(id).catch(error => canvas.updateNodeData(id, { status: 'error', errorMessage: error.message })); }}>{t("Stop waiting")}</button>}
         {editing && <button aria-label={t("Cancel editing")} title={t("Cancel (Escape)")} onClick={handleCancelEdit}>×</button>}
         <button className="card-mode-action" title={t("Read card (R)")} aria-label={t("Read card")} aria-keyshortcuts="R" onClick={() => openReadMode(id)}><kbd aria-hidden="true">R</kbd><span>{t("Read")}</span></button>
         <button className="card-mode-action" title={t("在畫布中縮放 (Z)")} aria-label={t("Zoom card")} aria-keyshortcuts="Z" onClick={() => reading.enter(id)}><kbd aria-hidden="true">Z</kbd><span>{t("Zoom")}</span></button>
       </div></CardActions>
-      <NodeResizer minWidth={200} minHeight={100} isVisible={selected && !reading.activeId} />
+      <NodeResizer minWidth={200} minHeight={100} isVisible={selected} />
 
 
       <div
@@ -508,7 +508,7 @@ function ExplainerNode({
           margin: data.autoSize || (!isLoading && (data.text.trim() || editing)) ? "5px" : 0,
         }}
       >
-        {editing && !reading.activeId ? (
+        {editing ? (
           <>
             <HybridMarkdownEditor initialText={editText} onChange={setEditText} onSave={() => { void handleSaveEdit(); }} onCancel={handleCancelEdit} />
             {data.errorMessage && <div role="alert">{data.errorMessage}</div>}

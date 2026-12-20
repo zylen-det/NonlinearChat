@@ -37,7 +37,7 @@ export function CanvasControls({ onAddCard, readingMode, connectionsVisible, onC
   return <aside className="canvas-controls" aria-label={t("Canvas controls")}>
     <div className={`canvas-controls-reveal${expanded ? ' is-expanded' : ''}`} inert={!expanded}>
     <div id="canvas-controls-items" className="canvas-controls-items">
-    {!readingMode && <Button className="canvas-icon" color="secondary" variant="ghost" size="2xl" uniform aria-label={t("Add card")} title={t("Add card")} onClick={onAddCard}><Plus /></Button>}
+    <Button className="canvas-icon" color="secondary" variant="ghost" size="2xl" uniform aria-label={t("Add card")} title={t("Add card")} onClick={onAddCard}><Plus /></Button>
     <fieldset className="zoom-control">
       <Button color="secondary" variant="ghost" size="xl" uniform aria-label={t("Zoom out")} title={t("Zoom out")} disabled={zoom <= 0.1} onClick={() => changeZoom(zoom / 1.2)}><Minus /></Button>
       <div className="zoom-track">
@@ -70,8 +70,8 @@ export function CanvasControls({ onAddCard, readingMode, connectionsVisible, onC
         else void flow.fitView({ padding: 0.2, maxZoom: 1, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200 })
       }}><Expand /></Button>
     <Button className="canvas-icon" color="secondary" variant="ghost" size="2xl" uniform
-      aria-label={t("Show connections")} aria-pressed={connectionsVisible} disabled={readingMode}
-      title={readingMode ? t("縮放模式中連線已隱藏") : connectionsVisible ? t("隱藏連線") : t("顯示連線")} onClick={onConnectionsChange}>
+      aria-label={t("Show connections")} aria-pressed={connectionsVisible}
+      title={connectionsVisible ? t("隱藏連線") : t("顯示連線")} onClick={onConnectionsChange}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
         <circle cx="5" cy="5" r="3" /><circle cx="19" cy="19" r="3" /><path d="M7 7l10 10" />
         {!connectionsVisible && <path d="M3 21L21 3" />}
